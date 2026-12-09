@@ -108,6 +108,15 @@ MIGRATIONS = [
     );
     CREATE INDEX idx_recovery_codes_user ON recovery_codes(user_id);
     """,
+    # 3: settings changed in the web interface (override the environment)
+    """
+    CREATE TABLE settings (
+        key        TEXT PRIMARY KEY,
+        value      TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+    );
+    """,
 ]
 
 

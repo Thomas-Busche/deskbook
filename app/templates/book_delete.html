@@ -2,7 +2,7 @@
 {% from "macros.html" import csrf with context %}
 {% block title %}Adressbuch löschen{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a> › <a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a> › Löschen</nav>
+<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a>{{ icon('chevron') }}<a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a>{{ icon('chevron') }}Löschen</nav>
 <section class="card narrow danger">
   <h1>Adressbuch löschen</h1>
   <p>„<strong>{{ book.name }}</strong>“ wird mit allen {{ count }} Einträgen und allen Freigaben endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>

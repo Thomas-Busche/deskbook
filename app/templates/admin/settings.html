@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Einstellungen{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div>
+    <h1>Einstellungen</h1>
+    <p class="muted">Gilt für alle Benutzer dieser Deskbook-Installation.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <span class="card-icon">{{ icon('server') }}</span>
+      <div>
+        <h2>RustDesk-Server für den Online-Status</h2>
+        <p class="muted small">Deskbook fragt diesen ID-Server (hbbs), welche Geräte gerade online sind.</p>
+      </div>
+    </div>
+
+    <div class="statusline {{ 'statusline-on' if active[0] else 'statusline-off' }}">
+      <span class="statusline-dot"></span>
+      {% if active[0] %}
+        <span>Aktiv: <code>{{ active[0] }}:{{ active[1] }}</code>
+        <span class="muted small">· {{ 'in der Oberfläche festgelegt' if source == 'ui' else 'aus der Docker-Konfiguration' }}</span></span>
+      {% else %}
+        <span>Online-Status ist ausgeschaltet{% if source == 'ui' %} <span class="muted small">· in der Oberfläche festgelegt</span>{% endif %}</span>
+      {% endif %}
+    </div>
+
+    <form method="post" class="form">
+      {{ csrf() }}
+      <div class="fieldrow">
+        <label class="grow">Server
+          <input type="text" name="rustdesk_host" value="{{ form.rustdesk_host }}" placeholder="rust.example.de" autocapitalize="none" spellcheck="false">
+        </label>
+        <label class="port">Port
+          <input type="text" name="rustdesk_port" value="{{ form.rustdesk_port }}" inputmode="numeric" maxlength="5">
+        </label>
+      </div>
+      <p class="hint">Derselbe Server, den du in den RustDesk-Clients als ID-Server einträgst, ohne <code>http://</code>. Der Port ist der Hauptport von hbbs minus 1, normalerweise <code>21115</code>. Feld leer lassen und speichern schaltet den Online-Status aus.</p>
+
+      {% if test %}
+      <div class="testresult {{ 'testresult-ok' if test.ok else 'testresult-fail' }}" role="status">
+        {{ icon('check' if test.ok else 'x') }}
+        {% if test.ok %}
+          <span><strong>Verbindung erfolgreich.</strong> <code>{{ test.target }}</code> hat in {{ test.ms }} ms geantwortet. Zum Übernehmen auf „Speichern“ klicken.</span>
+        {% else %}
+          <span><strong>Keine Antwort von <code>{{ test.target }}</code>:</strong> {{ test.error }}</span>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <div class="form-actions">
+        <button type="submit" name="action" value="save" class="btn btn-primary">Speichern</button>
+        <button type="submit" name="action" value="test" class="btn">{{ icon('plug') }}<span>Verbindung testen</span></button>
+        {% if source == 'ui' and env_host %}
+        <button type="submit" name="action" value="reset" class="btn btn-ghost" formnovalidate>Docker-Vorgabe verwenden ({{ env_host }}:{{ env_port }})</button>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>So funktioniert der Online-Status</h2>
+    <ul class="plainlist">
+      <li>Deskbook stellt dieselbe Abfrage wie der RustDesk-Client für seine grünen Punkte. Dafür braucht es weder den Schlüssel noch eine Anmeldung, und es läuft mit dem kostenlosen RustDesk-Server.</li>
+      <li>„Online“ heißt: Das Gerät hat sich in den letzten 30 Sekunden bei diesem Server gemeldet. Ob gerade jemand verbunden ist, ist daraus nicht ersichtlich.</li>
+      <li>RustDesk darf auf einem anderen Server laufen. Deskbook muss nur dessen Port 21115 erreichen können.</li>
+      <li>Läuft RustDesk als Container auf demselben Docker-Host, trage <code>host.docker.internal</code> ein (siehe README). <code>localhost</code> funktioniert nicht.</li>
+      <li>Geräte, die einen anderen ID-Server benutzen, erscheinen immer als offline.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

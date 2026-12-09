@@ -62,6 +62,7 @@
           {{ navlink('admin.users', 'Benutzer', 'users', ep.startswith('admin.user')) }}
           {{ navlink('admin.groups', 'Gruppen', 'group', ep.startswith('admin.group')) }}
           {{ navlink('admin.audit_log', 'Protokoll', 'activity', ep == 'admin.audit_log') }}
+          {{ navlink('admin.settings_page', 'Einstellungen', 'settings', ep == 'admin.settings_page') }}
         </div>
         {% endif %}
       </nav>

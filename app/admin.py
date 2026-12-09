@@ -1,11 +1,12 @@
-"""Administration: users, groups and the activity log."""
+"""Administration: users, groups, settings and the activity log."""
 
 import re
 import secrets
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
+from . import rustdesk, settings
 from .auth import admin_required, validate_password
 from .db import audit, get_db
 from .perms import ROLES
@@ -311,6 +312,55 @@ def group_delete(group_id):
 
 
 # --- activity log ------------------------------------------------------------------------
+
+
+@bp.route("/settings", methods=("GET", "POST"))
+@admin_required
+def settings_page():
+    host, port, source = settings.rustdesk_target()
+    form = {"rustdesk_host": host or "", "rustdesk_port": str(port)}
+    test = None
+    if request.method == "POST":
+        action = request.form.get("action", "save")
+        if action == "reset":
+            settings.delete(settings.RUSTDESK_KEYS)
+            rustdesk.clear_cache()
+            audit("settings.rustdesk", "RustDesk-Server: Vorgabe aus der Docker-Konfiguration wiederhergestellt")
+            get_db().commit()
+            flash("Die Vorgabe aus der Docker-Konfiguration gilt wieder.", "success")
+            return redirect(url_for("admin.settings_page"))
+        form = {
+            "rustdesk_host": request.form.get("rustdesk_host", "")[:255],
+            "rustdesk_port": request.form.get("rustdesk_port", "")[:10],
+        }
+        new_host, new_port, error = settings.validate_rustdesk(form["rustdesk_host"], form["rustdesk_port"])
+        if error:
+            flash(error, "error")
+        elif action == "test":
+            if not new_host:
+                flash("Für den Test bitte einen Server eintragen.", "error")
+            else:
+                try:
+                    test = {"ok": True, "ms": rustdesk.ping(new_host, new_port), "target": f"{new_host}:{new_port}"}
+                except rustdesk.StatusError as exc:
+                    test = {"ok": False, "error": str(exc), "target": f"{new_host}:{new_port}"}
+        else:
+            settings.save({"rustdesk_host": new_host, "rustdesk_port": str(new_port)}, g.user["id"])
+            rustdesk.clear_cache()
+            detail = f"{new_host}:{new_port}" if new_host else "ausgeschaltet"
+            audit("settings.rustdesk", f"RustDesk-Server für den Online-Status: {detail}")
+            get_db().commit()
+            flash("Gespeichert." if new_host else "Online-Status ausgeschaltet.", "success")
+            return redirect(url_for("admin.settings_page"))
+    return render_template(
+        "admin/settings.html",
+        form=form,
+        source=source,
+        active=(host, port),
+        env_host=current_app.config["RUSTDESK_HOST"],
+        env_port=current_app.config["RUSTDESK_PORT"],
+        test=test,
+    )
 
 
 @bp.get("/audit")

@@ -5,6 +5,8 @@ from datetime import datetime, timezone
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from markupsafe import Markup
+
 # RustDesk IDs are numeric, custom IDs may also contain letters, '-' and '_'.
 DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$")
 
@@ -48,6 +50,11 @@ def rustdesk_link(device_id, action="connect"):
     return f"rustdesk://connection/new/{safe}"
 
 
+def icon(name):
+    """Inline SVG icon from the sprite in _icons.html."""
+    return Markup('<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-%s"></use></svg>') % name
+
+
 def init_app(app):
     try:
         tz = ZoneInfo(app.config["TIMEZONE"])
@@ -67,3 +74,4 @@ def init_app(app):
     app.jinja_env.filters["device_id"] = format_device_id
     app.jinja_env.filters["tags"] = split_tags
     app.jinja_env.globals["rustdesk_link"] = rustdesk_link
+    app.jinja_env.globals["icon"] = icon

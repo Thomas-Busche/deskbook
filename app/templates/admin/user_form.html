@@ -3,7 +3,7 @@
 {% block title %}{{ 'Benutzer bearbeiten' if user else 'Neuer Benutzer' }}{% endblock %}
 {% block content %}
 {% include "admin/_nav.html" %}
-<nav class="crumbs"><a href="{{ url_for('admin.users') }}">Benutzer</a> › {{ user.username if user else 'Neu' }}</nav>
+<nav class="crumbs"><a href="{{ url_for('admin.users') }}">Benutzer</a>{{ icon('chevron') }}{{ user.username if user else 'Neu' }}</nav>
 
 <div class="grid-2">
   <section class="card">

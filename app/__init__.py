@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from flask import Flask, abort, render_template, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 
 def _env_bool(name, default):
@@ -173,7 +173,6 @@ def create_app(test_config=None):
             "brand_logo": bool(logo_path),
             "brand_url": brand_url,
             "brand_label": brand_label,
-            "online_status": bool(app.config["RUSTDESK_HOST"]),
         }
 
     return app

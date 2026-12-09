@@ -4,7 +4,7 @@
 {% block title %}{{ 'Gruppe bearbeiten' if editing else 'Neue Gruppe' }}{% endblock %}
 {% block content %}
 {% include "admin/_nav.html" %}
-<nav class="crumbs"><a href="{{ url_for('admin.groups') }}">Gruppen</a> › {{ group.name if editing else 'Neu' }}</nav>
+<nav class="crumbs"><a href="{{ url_for('admin.groups') }}">Gruppen</a>{{ icon('chevron') }}{{ group.name if editing else 'Neu' }}</nav>
 <section class="card narrow">
   <h1>{{ 'Gruppe bearbeiten' if editing else 'Neue Gruppe' }}</h1>
   <form method="post" class="form">

@@ -2,7 +2,7 @@
 {% from "macros.html" import csrf with context %}
 {% block title %}2FA einrichten{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{{ url_for('auth.account') }}">Mein Konto</a> › 2FA einrichten</nav>
+<nav class="crumbs"><a href="{{ url_for('auth.account') }}">Mein Konto</a>{{ icon('chevron') }}2FA einrichten</nav>
 <section class="card narrow">
   <h1>Zwei-Faktor-Anmeldung einrichten</h1>
   <ol class="steps">

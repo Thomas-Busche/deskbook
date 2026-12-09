@@ -9,7 +9,6 @@ from flask import (
     Blueprint,
     Response,
     abort,
-    current_app,
     jsonify,
     flash,
     g,
@@ -19,7 +18,7 @@ from flask import (
     url_for,
 )
 
-from . import rustdesk
+from . import rustdesk, settings
 from .auth import login_required
 from .db import audit, get_db
 from .filters import normalize_device_id, normalize_tags, split_tags
@@ -158,6 +157,7 @@ def book(book_id):
         can_write=has_level(access, "write"),
         is_owner=has_level(access, "owner"),
         targets=[b for b, _ in accessible_books(g.user, "write") if b["id"] != book_id],
+        online_status=bool(settings.rustdesk_target()[0]),
     )
 
 
@@ -251,7 +251,7 @@ def book_shares(book_id):
         LEFT JOIN users u ON u.id = s.user_id
         LEFT JOIN groups gr ON gr.id = s.group_id
         WHERE s.book_id = ?
-        ORDER BY s.group_id IS NULL, gr.name COLLATE NOCASE, u.username COLLATE NOCASE
+        ORDER BY s.group_id IS NOT NULL, u.username COLLATE NOCASE, gr.name COLLATE NOCASE
         """,
         (book_id,),
     ).fetchall()
@@ -506,13 +506,13 @@ def _safe_filename(name):
 def book_status(book_id):
     """Online state of all devices in a book, asked live from hbbs (JSON, polled by app.js)."""
     load_book(book_id)
-    host = current_app.config["RUSTDESK_HOST"]
+    host, port, _source = settings.rustdesk_target()
     if not host:
         resp = jsonify(available=False, reason="disabled")
     else:
         ids = [r["device_id"] for r in get_db().execute("SELECT device_id FROM entries WHERE book_id = ?", (book_id,))]
         try:
-            states = rustdesk.online_states(host, current_app.config["RUSTDESK_PORT"], ids)
+            states = rustdesk.online_states(host, port, ids)
             resp = jsonify(available=True, online=states)
         except rustdesk.StatusError:
             resp = jsonify(available=False, reason="unreachable")

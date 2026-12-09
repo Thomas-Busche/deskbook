@@ -177,6 +177,26 @@ def online_states(host, port, device_ids, timeout=3.0):
     return result
 
 
+def ping(host, port, timeout=3.0):
+    """Ask hbbs once, bypassing the cache. Returns the round trip in ms or raises StatusError."""
+    start = time.monotonic()
+    try:
+        _ask(host, port, ["deskbook-test"], timeout)
+    except OSError as exc:
+        raise StatusError(_describe(exc)) from exc
+    return round((time.monotonic() - start) * 1000)
+
+
+def _describe(exc):
+    if isinstance(exc, socket.gaierror):
+        return "Servername nicht gefunden"
+    if isinstance(exc, ConnectionRefusedError):
+        return "Verbindung abgelehnt – läuft hbbs, ist der Port richtig?"
+    if isinstance(exc, (socket.timeout, TimeoutError)):
+        return "Zeitüberschreitung – Port gesperrt oder Server nicht erreichbar"
+    return str(exc) or exc.__class__.__name__
+
+
 def clear_cache():
     with _cache_lock:
         _cache.clear()

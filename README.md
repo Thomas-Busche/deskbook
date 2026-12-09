@@ -93,7 +93,7 @@ location / {
 | `DESKBOOK_LOGO` | – | Pfad zu einem eigenen Logo; ohne Angabe wird `/data/logo.svg`, `.png`, `.webp` oder `.jpg` verwendet, falls vorhanden |
 | `DESKBOOK_BRAND_URL` | – | Link unter dem Logo, z. B. `https://example.org` (nur http/https) |
 | `DESKBOOK_BRAND_LABEL` | Hostname | Text des Links unter dem Logo |
-| `DESKBOOK_RUSTDESK_HOST` | – | Adresse deines hbbs für den Online-Status; leer = Funktion aus |
+| `DESKBOOK_RUSTDESK_HOST` | – | Vorgabe für die Adresse deines hbbs (Online-Status); in der Oberfläche änderbar |
 | `DESKBOOK_RUSTDESK_PORT` | `21115` | Port für die Online-Abfrage (Hauptport von hbbs minus 1) |
 | `TZ` | `Europe/Berlin` | Zeitzone für die Anzeige |
 
@@ -105,9 +105,10 @@ Lege ein quadratisches Bild als `logo.png` (oder `.svg`, `.webp`, `.jpg`) in das
 
 ## Online-Status
 
-Ist `DESKBOOK_RUSTDESK_HOST` gesetzt, zeigt Deskbook neben jedem Gerät einen grünen oder grauen Punkt und aktualisiert ihn alle 30 Sekunden. Deskbook stellt dafür dieselbe Online-Abfrage an hbbs wie der RustDesk-Client selbst (Port 21115, ohne Schlüssel und ohne Anmeldung). Das funktioniert mit dem offiziellen, kostenlosen `rustdesk-server`.
+Den RustDesk-Server stellt ein Administrator unter **Verwaltung → Einstellungen** ein, mit Knopf „Verbindung testen“. Alternativ setzt `DESKBOOK_RUSTDESK_HOST` eine Vorgabe; eine Einstellung in der Oberfläche hat Vorrang. Ist ein Server eingetragen, zeigt Deskbook neben jedem Gerät einen grünen oder grauen Punkt und aktualisiert ihn alle 30 Sekunden. Deskbook stellt dafür dieselbe Online-Abfrage an hbbs wie der RustDesk-Client selbst (Port 21115, ohne Schlüssel und ohne Anmeldung). Das funktioniert mit dem offiziellen, kostenlosen `rustdesk-server`.
 
 - „Online“ heißt: Der Client hat sich in den letzten 30 Sekunden bei deinem ID-Server gemeldet. Ob gerade jemand verbunden ist, ist daraus nicht ersichtlich.
+- RustDesk darf auf einem anderen Server laufen. Deskbook muss nur dessen Port 21115 erreichen.
 - Geräte, die einen anderen ID-Server benutzen, erscheinen immer als offline.
 - Deskbook darf hbbs **nicht über Loopback** (`127.0.0.1`) erreichen: Verbindungen von dort behandelt hbbs auf Port 21115 als Admin-Konsole. Laufen beide als Container auf demselben Host, nutze z. B. `host.docker.internal`:
 
