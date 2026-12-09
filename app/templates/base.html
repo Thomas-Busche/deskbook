@@ -1,3 +1,4 @@
+{% from "macros.html" import icon -%}
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -5,50 +6,105 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}{% endblock %}{% if self.title() %} · {% endif %}{{ app_title }}</title>
-  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('brand_logo') if brand_logo else url_for('static', filename='favicon.svg') }}">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
   <script src="{{ url_for('static', filename='app.js') }}?v={{ app_version }}" defer></script>
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="{{ url_for('views.index') }}">
-      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="24" height="24">
-      <span>{{ app_title }}</span>
-    </a>
-    {% if g.user %}
-    <nav class="mainnav" aria-label="Hauptmenü">
-      <a href="{{ url_for('views.index') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('views.') and request.endpoint != 'views.search' }}">Adressbücher</a>
-      <a href="{{ url_for('views.search') }}" class="{{ 'active' if request.endpoint == 'views.search' }}">Suche</a>
-      {% if g.user.role == 'admin' %}
-      <a href="{{ url_for('admin.users') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.') }}">Verwaltung</a>
-      {% endif %}
-    </nav>
-    <div class="usermenu">
-      <a href="{{ url_for('auth.account') }}" class="user" title="Mein Konto">{{ g.user.display_name or g.user.username }}</a>
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="btn btn-ghost btn-sm">Abmelden</button>
-      </form>
-    </div>
-    {% endif %}
-  </header>
-
-  <main class="container">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-      <div class="flashes" role="status">
-        {% for category, message in messages %}
-        <div class="flash flash-{{ category }}">{{ message }}</div>
-        {% endfor %}
+{% macro brand_block(size) -%}
+<div class="brandblock brandblock-{{ size }}">
+  {% if brand_logo %}
+  <a class="brandblock-logo" href="{{ brand_url or url_for('views.index') }}"{% if brand_url %} target="_blank" rel="noopener"{% endif %}>
+    <img src="{{ url_for('brand_logo') }}" alt="{{ brand_label or app_title }}">
+  </a>
+  {% endif %}
+  {% if brand_url %}
+  <a class="brandblock-link" href="{{ brand_url }}" target="_blank" rel="noopener">{{ brand_label }}{{ icon('external') }}</a>
+  {% endif %}
+  <a class="brandblock-app" href="{{ url_for('views.index') }}">
+    {% if not brand_logo %}<img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="28" height="28">{% endif %}
+    <span class="brandblock-title">{{ app_title }}</span>
+    <span class="brandblock-sub">RustDesk-Adressbuch</span>
+  </a>
+</div>
+{%- endmacro %}
+{% macro navlink(endpoint, label, icon_name, active) -%}
+<a href="{{ url_for(endpoint) }}" class="navlink{{ ' active' if active }}"{% if active %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a>
+{%- endmacro %}
+{% macro flashes() -%}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flashes" role="status">
+    {% for category, message in messages %}
+    <div class="flash flash-{{ category }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+{%- endmacro %}
+{% set ep = request.endpoint or '' %}
+<body class="{{ 'has-user' if g.user else 'no-user' }}">
+{% include "_icons.html" %}
+{% if g.user %}
+  <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menü öffnen">
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      {{ brand_block('side') }}
+      <nav class="sidenav">
+        <div class="navgroup">
+          <div class="navlabel">Übersicht</div>
+          {{ navlink('views.index', 'Adressbücher', 'book', ep.startswith('views.') and ep != 'views.search') }}
+          {{ navlink('views.search', 'Suche', 'search', ep == 'views.search') }}
+        </div>
+        {% if g.user.role == 'admin' %}
+        <div class="navgroup">
+          <div class="navlabel">Verwaltung</div>
+          {{ navlink('admin.users', 'Benutzer', 'users', ep.startswith('admin.user')) }}
+          {{ navlink('admin.groups', 'Gruppen', 'group', ep.startswith('admin.group')) }}
+          {{ navlink('admin.audit_log', 'Protokoll', 'activity', ep == 'admin.audit_log') }}
+        </div>
+        {% endif %}
+      </nav>
+      <div class="sidefoot">
+        <a href="{{ url_for('auth.account') }}" class="usercard{{ ' active' if ep.startswith('auth.') }}" title="Mein Konto">
+          <span class="avatar" aria-hidden="true">{{ (g.user.display_name or g.user.username)[:1] | upper }}</span>
+          <span class="usercard-text">
+            <span class="usercard-name">{{ g.user.display_name or g.user.username }}</span>
+            <span class="usercard-role">{{ {'admin': 'Administrator', 'editor': 'Benutzer', 'viewer': 'Nur lesen'}[g.user.role] }}</span>
+          </span>
+        </a>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="iconbtn" title="Abmelden" aria-label="Abmelden">{{ icon('logout') }}</button>
+        </form>
       </div>
-      {% endif %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
+    </aside>
+    <label for="nav-toggle" class="scrim" aria-hidden="true"></label>
 
-  <footer class="footer">
-    {{ app_title }} {{ app_version }} · Adressbuch für RustDesk
-  </footer>
+    <div class="main">
+      <header class="mobilebar">
+        <label for="nav-toggle" class="iconbtn" title="Menü">{{ icon('menu') }}</label>
+        <a class="mobilebar-title" href="{{ url_for('views.index') }}">
+          {% if brand_logo %}<img src="{{ url_for('brand_logo') }}" alt="" width="28" height="28">{% endif %}
+          {{ app_title }}
+        </a>
+      </header>
+      <main class="content">
+        {{ flashes() }}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="footer">{{ app_title }} {{ app_version }}</footer>
+    </div>
+  </div>
+{% else %}
+  <div class="auth">
+    {{ brand_block('auth') }}
+    <main class="auth-main">
+      {{ flashes() }}
+      {{ self.content() }}
+    </main>
+    <footer class="footer">{{ app_title }} {{ app_version }}</footer>
+  </div>
+{% endif %}
 </body>
 </html>

@@ -5,10 +5,12 @@ import os
 import secrets
 from datetime import timedelta
 
-from flask import Flask, render_template
+from urllib.parse import urlparse
+
+from flask import Flask, abort, render_template, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 
 
 def _env_bool(name, default):
@@ -32,6 +34,30 @@ def _load_secret(data_dir):
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(secret)
     return secret
+
+
+LOGO_NAMES = ("logo.svg", "logo.png", "logo.webp", "logo.jpg", "logo.jpeg")
+
+
+def _find_logo(config):
+    """Optional branding logo: DESKBOOK_LOGO, or logo.svg/png/webp/jpg in the data directory."""
+    candidates = [config["BRAND_LOGO"]] if config["BRAND_LOGO"] else [
+        os.path.join(config["DATA_DIR"], name) for name in LOGO_NAMES
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return os.path.abspath(path)
+    return None
+
+
+def _brand_link(url, label):
+    """Only plain http(s) links are allowed for the branding link."""
+    url = (url or "").strip()
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return None, None
+    host = parsed.hostname[4:] if parsed.hostname.startswith("www.") else parsed.hostname
+    return url, (label or "").strip() or host
 
 
 def create_app(test_config=None):
@@ -59,6 +85,9 @@ def create_app(test_config=None):
         SESSION_HOURS=int(os.environ.get("DESKBOOK_SESSION_HOURS", "12")),
         REMEMBER_DAYS=int(os.environ.get("DESKBOOK_REMEMBER_DAYS", "30")),
         PERMANENT_SESSION_LIFETIME=timedelta(days=int(os.environ.get("DESKBOOK_REMEMBER_DAYS", "30"))),
+        BRAND_LOGO=os.environ.get("DESKBOOK_LOGO"),
+        BRAND_URL=os.environ.get("DESKBOOK_BRAND_URL"),
+        BRAND_LABEL=os.environ.get("DESKBOOK_BRAND_LABEL"),
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
         TESTING=False,
     )
@@ -69,6 +98,9 @@ def create_app(test_config=None):
 
     os.makedirs(app.config["DATA_DIR"], exist_ok=True)
     app.secret_key = app.config.get("SECRET_KEY") or _load_secret(app.config["DATA_DIR"])
+
+    logo_path = _find_logo(app.config)
+    brand_url, brand_label = _brand_link(app.config["BRAND_URL"], app.config["BRAND_LABEL"])
 
     if app.config["TRUST_PROXY"]:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
@@ -103,6 +135,12 @@ def create_app(test_config=None):
         db.get_db().execute("SELECT 1").fetchone()
         return {"status": "ok", "version": __version__}
 
+    @app.get("/brand/logo")
+    def brand_logo():
+        if not logo_path:
+            abort(404)
+        return send_file(logo_path, max_age=86400)
+
     @app.errorhandler(400)
     def bad_request(e):
         from werkzeug.exceptions import BadRequest
@@ -126,6 +164,12 @@ def create_app(test_config=None):
 
     @app.context_processor
     def inject_globals():
-        return {"app_title": app.config["APP_TITLE"], "app_version": __version__}
+        return {
+            "app_title": app.config["APP_TITLE"],
+            "app_version": __version__,
+            "brand_logo": bool(logo_path),
+            "brand_url": brand_url,
+            "brand_label": brand_label,
+        }
 
     return app

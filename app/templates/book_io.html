@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, icon with context %}
+{% block title %}Import / Export · {{ book.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs">
+  <a href="{{ url_for('views.index') }}">Adressbücher</a>{{ icon('chevron') }}
+  <a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a>{{ icon('chevron') }}
+  <span>Import / Export</span>
+</nav>
+
+<div class="pagehead">
+  <div>
+    <h1>Import / Export</h1>
+    <p class="muted">Adressbuch „{{ book.name }}“ · {{ count }} {{ 'Gerät' if count == 1 else 'Geräte' }}</p>
+  </div>
+  <a class="btn" href="{{ url_for('views.book', book_id=book.id) }}">{{ icon('arrow-left') }}<span>Zurück zum Adressbuch</span></a>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <span class="card-icon">{{ icon('download') }}</span>
+      <div>
+        <h2>Exportieren</h2>
+        <p class="muted small">Alle Einträge dieses Adressbuchs als Datei herunterladen.</p>
+      </div>
+    </div>
+    <div class="choices">
+      <a class="choice" href="{{ url_for('views.book_export', book_id=book.id, fmt='csv') }}">
+        <span class="choice-icon">{{ icon('file') }}</span>
+        <span class="choice-text">
+          <span class="strong">CSV</span>
+          <span class="muted small">Für Excel und LibreOffice, Trennzeichen „;“. Lässt sich hier wieder importieren.</span>
+        </span>
+        {{ icon('download') }}
+      </a>
+      <a class="choice" href="{{ url_for('views.book_export', book_id=book.id, fmt='json') }}">
+        <span class="choice-icon">{{ icon('code') }}</span>
+        <span class="choice-text">
+          <span class="strong">JSON</span>
+          <span class="muted small">Für Skripte und als Sicherung, inklusive Name und Beschreibung.</span>
+        </span>
+        {{ icon('download') }}
+      </a>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <span class="card-icon">{{ icon('upload') }}</span>
+      <div>
+        <h2>Importieren</h2>
+        <p class="muted small">Geräte aus einer CSV-Datei in dieses Adressbuch übernehmen.</p>
+      </div>
+    </div>
+    {% if can_write %}
+    <form method="post" action="{{ url_for('views.book_import', book_id=book.id) }}" enctype="multipart/form-data" class="form">
+      {{ csrf() }}
+      <label class="dropzone">
+        {{ icon('upload') }}
+        <span class="strong">CSV-Datei auswählen</span>
+        <span class="muted small">oder hierher ziehen · max. 2 MB, {{ max_rows }} Zeilen</span>
+        <span class="dropzone-name small"></span>
+        <input type="file" name="file" accept=".csv,text/csv" required>
+      </label>
+      <label class="check"><input type="checkbox" name="overwrite" value="1"> Vorhandene IDs überschreiben (Name, Tags und Notiz)</label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{{ icon('upload') }}<span>Importieren</span></button>
+      </div>
+    </form>
+    <details class="help">
+      <summary>Dateiformat</summary>
+      <p class="small">Erste Zeile mit Spaltennamen, Trennzeichen „;“ oder „,“. Nur <code>device_id</code> ist Pflicht. Andere Spaltennamen wie <code>id</code>, <code>alias</code> oder <code>notiz</code> werden ebenfalls erkannt.</p>
+      <pre class="codeblock">device_id;name;tags;note
+401516225;Büro-PC;Büro, Windows;Empfang
+55295831;Laptop Vertrieb;Mobil;</pre>
+    </details>
+    {% else %}
+    <p class="empty">Du hast für dieses Adressbuch nur Leserechte und kannst nichts importieren.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

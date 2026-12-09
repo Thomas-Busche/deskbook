@@ -1,31 +1,41 @@
 {% extends "base.html" %}
-{% from "macros.html" import csrf, access_badge, connect_buttons, user_label with context %}
+{% from "macros.html" import csrf, access_badge, connect_buttons, device_chip, user_label, icon with context %}
 {% block title %}{{ book.name }}{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a> › {{ book.name }}</nav>
+<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a>{{ icon('chevron') }}<span>{{ book.name }}</span></nav>
 
 <div class="pagehead">
   <div>
     <h1>{{ book.name }}</h1>
-    <p class="muted">
-      {% if book.description %}{{ book.description }} · {% endif %}
-      Besitzer: {{ user_label(book.owner_username, book.owner_display) }} · {{ access_badge(access) }}
+    <p class="muted meta-line">
+      {% if book.description %}<span>{{ book.description }}</span>{% endif %}
+      <span>Besitzer: {{ user_label(book.owner_username, book.owner_display) }}</span>
+      {{ access_badge(access) }}
     </p>
   </div>
   <div class="actions">
     {% if can_write %}
-    <a class="btn btn-primary" href="{{ url_for('views.entry_new', book_id=book.id) }}">Gerät hinzufügen</a>
+    <a class="btn btn-primary" href="{{ url_for('views.entry_new', book_id=book.id) }}">{{ icon('plus') }}<span>Gerät hinzufügen</span></a>
     {% endif %}
+    <a class="btn" href="{{ url_for('views.book_io', book_id=book.id) }}">{{ icon('transfer') }}<span>Import / Export</span></a>
     {% if is_owner %}
-    <a class="btn" href="{{ url_for('views.book_shares', book_id=book.id) }}">Teilen</a>
-    <a class="btn" href="{{ url_for('views.book_edit', book_id=book.id) }}">Bearbeiten</a>
-    <a class="btn btn-danger-ghost" href="{{ url_for('views.book_delete', book_id=book.id) }}">Löschen</a>
+    <a class="btn" href="{{ url_for('views.book_shares', book_id=book.id) }}">{{ icon('share') }}<span>Teilen</span></a>
+    <details class="menu">
+      <summary class="btn btn-icon" title="Weitere Aktionen" aria-label="Weitere Aktionen">{{ icon('more') }}</summary>
+      <div class="menu-body menu-list">
+        <a class="menuitem" href="{{ url_for('views.book_edit', book_id=book.id) }}">{{ icon('edit') }}Bearbeiten</a>
+        <a class="menuitem menuitem-danger" href="{{ url_for('views.book_delete', book_id=book.id) }}">{{ icon('trash') }}Löschen</a>
+      </div>
+    </details>
     {% endif %}
   </div>
 </div>
 
 <form method="get" class="toolbar">
-  <input type="search" name="q" value="{{ q }}" placeholder="Name, ID, Tag oder Notiz suchen …" aria-label="Suchen">
+  <div class="searchfield">
+    {{ icon('search') }}
+    <input type="search" name="q" value="{{ q }}" placeholder="Name, ID, Tag oder Notiz suchen …" aria-label="Suchen">
+  </div>
   {% if all_tags %}
   <select name="tag" aria-label="Nach Tag filtern">
     <option value="">Alle Tags</option>
@@ -40,24 +50,31 @@
 <div class="table-wrap">
 <table class="table entries">
   <thead>
-    <tr><th>Name</th><th>RustDesk-ID</th><th>Tags</th><th>Notiz</th><th class="right">Aktionen</th></tr>
+    <tr><th>Gerät</th><th>RustDesk-ID</th><th>Tags</th><th class="right">Aktionen</th></tr>
   </thead>
   <tbody>
     {% for e in entries %}
     <tr>
-      <td class="strong">{{ e.name }}</td>
-      <td class="mono nowrap">{{ e.device_id | device_id }}</td>
+      <td>
+        <div class="device">
+          <span class="device-icon">{{ icon('monitor') }}</span>
+          <div>
+            <div class="strong">{{ e.name }}</div>
+            {% if e.note %}<div class="note">{{ e.note }}</div>{% endif %}
+          </div>
+        </div>
+      </td>
+      <td class="nowrap">{{ device_chip(e.device_id) }}</td>
       <td>{% for t in e.tags | tags %}<a class="tag" href="{{ url_for('views.book', book_id=book.id, tag=t) }}">{{ t }}</a>{% endfor %}</td>
-      <td class="note">{{ e.note }}</td>
       <td class="right">
         <div class="rowactions">
           {{ connect_buttons(e.device_id) }}
           <details class="menu">
-            <summary class="btn btn-ghost btn-sm" aria-label="Weitere Aktionen">⋯</summary>
+            <summary class="btn btn-ghost btn-sm btn-icon" title="Weitere Aktionen" aria-label="Weitere Aktionen">{{ icon('more') }}</summary>
             <div class="menu-body">
               <p class="small muted">Geändert {{ e.updated_at | localtime }}{% if e.updated_by_name %} von {{ e.updated_by_name }}{% endif %}</p>
               {% if can_write %}
-              <a class="btn btn-sm" href="{{ url_for('views.entry_edit', book_id=book.id, entry_id=e.id) }}">Bearbeiten</a>
+              <a class="menuitem" href="{{ url_for('views.entry_edit', book_id=book.id, entry_id=e.id) }}">{{ icon('edit') }}Bearbeiten</a>
               {% endif %}
               {% if targets %}
               <form method="post" action="{{ url_for('views.entry_copy', book_id=book.id, entry_id=e.id) }}" class="inline-form">
@@ -73,7 +90,7 @@
               {% if can_write %}
               <form method="post" action="{{ url_for('views.entry_delete', book_id=book.id, entry_id=e.id) }}" data-confirm="„{{ e.name }}“ wirklich löschen?">
                 {{ csrf() }}
-                <button type="submit" class="btn btn-danger-ghost btn-sm">Löschen</button>
+                <button type="submit" class="menuitem menuitem-danger">{{ icon('trash') }}Löschen</button>
               </form>
               {% endif %}
             </div>
@@ -85,31 +102,19 @@
   </tbody>
 </table>
 </div>
-<p class="muted small">{{ entries | length }} Eintrag/Einträge{% if q or tag %} (gefiltert){% endif %}</p>
+<p class="muted small listfoot">{{ entries | length }} {{ 'Gerät' if entries | length == 1 else 'Geräte' }}{% if q or tag %} (gefiltert){% endif %}</p>
 {% elif q or tag %}
-<p class="empty">Keine Treffer.</p>
+<div class="emptystate">{{ icon('search') }}<p>Keine Treffer.</p></div>
 {% else %}
-<p class="empty">Dieses Adressbuch ist noch leer.{% if can_write %} Füge oben dein erstes Gerät hinzu oder importiere eine CSV-Datei.{% endif %}</p>
-{% endif %}
-
-<section class="section grid-2">
-  <div class="card">
-    <h2>Exportieren</h2>
-    <p class="muted small">Alle Einträge dieses Adressbuchs herunterladen.</p>
-    <a class="btn btn-sm" href="{{ url_for('views.book_export', book_id=book.id, fmt='csv') }}">CSV</a>
-    <a class="btn btn-sm" href="{{ url_for('views.book_export', book_id=book.id, fmt='json') }}">JSON</a>
-  </div>
+<div class="emptystate">
+  {{ icon('monitor') }}
+  <p>Dieses Adressbuch ist noch leer.</p>
   {% if can_write %}
-  <div class="card">
-    <h2>Importieren</h2>
-    <p class="muted small">CSV mit den Spalten <code>device_id;name;tags;note</code> (Trennzeichen ; oder ,). Nur <code>device_id</code> ist Pflicht.</p>
-    <form method="post" action="{{ url_for('views.book_import', book_id=book.id) }}" enctype="multipart/form-data" class="form-row">
-      {{ csrf() }}
-      <input type="file" name="file" accept=".csv,text/csv" required>
-      <label class="check"><input type="checkbox" name="overwrite" value="1"> Vorhandene IDs überschreiben</label>
-      <button type="submit" class="btn btn-sm">Importieren</button>
-    </form>
+  <div class="actions">
+    <a class="btn btn-primary" href="{{ url_for('views.entry_new', book_id=book.id) }}">{{ icon('plus') }}<span>Erstes Gerät hinzufügen</span></a>
+    <a class="btn" href="{{ url_for('views.book_io', book_id=book.id) }}">{{ icon('upload') }}<span>CSV importieren</span></a>
   </div>
   {% endif %}
-</section>
+</div>
+{% endif %}
 {% endblock %}

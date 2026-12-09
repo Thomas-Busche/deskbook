@@ -1,60 +1,66 @@
 {% extends "base.html" %}
-{% from "macros.html" import access_badge, user_label with context %}
+{% from "macros.html" import access_badge, user_label, icon with context %}
 {% block title %}Adressbücher{% endblock %}
 
-{% macro book_table(rows, show_owner) %}
-<div class="table-wrap">
-<table class="table">
-  <thead>
-    <tr>
-      <th>Name</th>
-      {% if show_owner %}<th>Besitzer</th>{% endif %}
-      <th class="num">Einträge</th>
-      <th>Zugriff</th>
-      <th>Geändert</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for book, access in rows %}
-    <tr>
-      <td>
-        <a href="{{ url_for('views.book', book_id=book.id) }}" class="strong">{{ book.name }}</a>
-        {% if book.description %}<div class="muted small">{{ book.description }}</div>{% endif %}
-      </td>
-      {% if show_owner %}<td>{{ user_label(book.owner_username, book.owner_display) }}</td>{% endif %}
-      <td class="num">{{ book.entry_count }}</td>
-      <td>{{ access_badge(access) }}</td>
-      <td class="nowrap">{{ book.updated_at | localtime }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
+{% macro book_cards(rows, show_owner, add_card=false) %}
+<div class="bookgrid">
+  {% for book, access in rows %}
+  <a class="bookcard" href="{{ url_for('views.book', book_id=book.id) }}">
+    <div class="bookcard-head">
+      <span class="bookcard-icon">{{ icon('book') }}</span>
+      {{ access_badge(access) }}
+    </div>
+    <div class="bookcard-name">{{ book.name }}</div>
+    {% if book.description %}<div class="bookcard-desc">{{ book.description }}</div>{% endif %}
+    <div class="bookcard-meta">
+      <span>{{ icon('monitor') }}<strong>{{ book.entry_count }}</strong> {{ 'Gerät' if book.entry_count == 1 else 'Geräte' }}</span>
+      {% if show_owner %}<span>{{ icon('user') }}{{ book.owner_display or book.owner_username }}</span>{% endif %}
+      <span title="Zuletzt geändert">{{ icon('clock') }}{{ book.updated_at | localtime }}</span>
+    </div>
+  </a>
+  {% endfor %}
+  {% if add_card %}
+  <a class="bookcard bookcard-add" href="{{ url_for('views.book_new') }}">
+    {{ icon('plus') }}
+    <span>Neues Adressbuch</span>
+  </a>
+  {% endif %}
 </div>
 {% endmacro %}
 
 {% block content %}
+{% set all_rows = own + shared + others %}
 <div class="pagehead">
-  <h1>Adressbücher</h1>
+  <div>
+    <h1>Adressbücher</h1>
+    <p class="muted">Hallo {{ g.user.display_name or g.user.username }} – hier sind alle Adressbücher, auf die du Zugriff hast.</p>
+  </div>
   {% if can_create %}
-  <a class="btn btn-primary" href="{{ url_for('views.book_new') }}">Neues Adressbuch</a>
+  <a class="btn btn-primary" href="{{ url_for('views.book_new') }}">{{ icon('plus') }}<span>Neues Adressbuch</span></a>
   {% endif %}
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="stat-icon">{{ icon('book') }}</span><div><div class="stat-value">{{ all_rows | length }}</div><div class="stat-label">Adressbücher</div></div></div>
+  <div class="stat"><span class="stat-icon">{{ icon('monitor') }}</span><div><div class="stat-value">{{ all_rows | map(attribute='0') | sum(attribute='entry_count') }}</div><div class="stat-label">Geräte</div></div></div>
+  <div class="stat"><span class="stat-icon">{{ icon('share') }}</span><div><div class="stat-value">{{ shared | length }}</div><div class="stat-label">Mit mir geteilt</div></div></div>
 </div>
 
 {% if can_create or own %}
 <section class="section">
-  <h2>Meine Adressbücher</h2>
-  {% if own %}
-    {{ book_table(own, false) }}
+  <h2 class="section-title">Meine Adressbücher <span class="count">{{ own | length }}</span></h2>
+  {% if own or can_create %}
+    {{ book_cards(own, false, add_card=can_create) }}
   {% else %}
-    <p class="empty">Du hast noch kein Adressbuch. Lege oben dein erstes an.</p>
+    <p class="empty">Du hast noch kein Adressbuch.</p>
   {% endif %}
 </section>
 {% endif %}
 
 <section class="section">
-  <h2>Mit mir geteilt</h2>
+  <h2 class="section-title">Mit mir geteilt <span class="count">{{ shared | length }}</span></h2>
   {% if shared %}
-    {{ book_table(shared, true) }}
+    {{ book_cards(shared, true) }}
   {% else %}
     <p class="empty">Noch hat niemand ein Adressbuch mit dir geteilt.</p>
   {% endif %}
@@ -62,8 +68,8 @@
 
 {% if others %}
 <section class="section">
-  <h2>Alle weiteren Adressbücher <span class="muted small">(sichtbar als Administrator)</span></h2>
-  {{ book_table(others, true) }}
+  <h2 class="section-title">Alle weiteren Adressbücher <span class="count">{{ others | length }}</span> <span class="muted small">sichtbar als Administrator</span></h2>
+  {{ book_cards(others, true) }}
 </section>
 {% endif %}
 {% endblock %}

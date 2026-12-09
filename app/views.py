@@ -498,6 +498,21 @@ def _safe_filename(name):
     return cleaned[:60]
 
 
+@bp.get("/books/<int:book_id>/transfer")
+@login_required
+def book_io(book_id):
+    book, access = load_book(book_id)
+    count = get_db().execute("SELECT COUNT(*) FROM entries WHERE book_id = ?", (book_id,)).fetchone()[0]
+    return render_template(
+        "book_io.html",
+        book=book,
+        access=access,
+        count=count,
+        can_write=has_level(access, "write"),
+        max_rows=MAX_IMPORT_ROWS,
+    )
+
+
 @bp.get("/books/<int:book_id>/export.<fmt>")
 @login_required
 def book_export(book_id, fmt):
@@ -549,7 +564,7 @@ def book_import(book_id):
     upload = request.files.get("file")
     if upload is None or not upload.filename:
         flash("Bitte eine CSV-Datei auswählen.", "error")
-        return redirect(url_for("views.book", book_id=book_id))
+        return redirect(url_for("views.book_io", book_id=book_id))
     raw = upload.read()
     try:
         text = raw.decode("utf-8-sig")
@@ -562,7 +577,7 @@ def book_import(book_id):
     reader = csv.DictReader(io.StringIO(text), dialect=dialect)
     if not reader.fieldnames:
         flash("Die Datei ist leer.", "error")
-        return redirect(url_for("views.book", book_id=book_id))
+        return redirect(url_for("views.book_io", book_id=book_id))
     aliases = {
         "device_id": {"device_id", "id", "rustdesk_id", "rustdesk-id", "geräte-id", "geraete-id"},
         "name": {"name", "alias", "bezeichnung"},
@@ -577,7 +592,7 @@ def book_import(book_id):
                 column[target] = field
     if "device_id" not in column:
         flash("Spalte für die ID fehlt (erwartet: device_id oder id).", "error")
-        return redirect(url_for("views.book", book_id=book_id))
+        return redirect(url_for("views.book_io", book_id=book_id))
     overwrite = request.form.get("overwrite") == "1"
     db = get_db()
     added = updated = skipped = invalid = 0

@@ -18,8 +18,16 @@
 {% if display_name %}{{ display_name }} <span class="muted">({{ username }})</span>{% else %}{{ username }}{% endif %}
 {%- endmacro %}
 
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
 {% macro connect_buttons(device_id) -%}
-<a class="btn btn-primary btn-sm" href="{{ rustdesk_link(device_id) }}" title="Mit RustDesk verbinden">Verbinden</a>
-<a class="btn btn-sm" href="{{ rustdesk_link(device_id, 'file-transfer') }}" title="Dateiübertragung öffnen">Dateien</a>
-<button type="button" class="btn btn-ghost btn-sm" data-copy="{{ device_id }}" title="ID kopieren">ID kopieren</button>
+<a class="btn btn-primary btn-sm" href="{{ rustdesk_link(device_id) }}" title="Mit RustDesk verbinden">{{ icon('monitor') }}<span>Verbinden</span></a>
+<a class="btn btn-sm btn-icon" href="{{ rustdesk_link(device_id, 'file-transfer') }}" title="Dateiübertragung öffnen" aria-label="Dateiübertragung öffnen">{{ icon('folder') }}</a>
+<button type="button" class="btn btn-ghost btn-sm btn-icon" data-copy="{{ device_id }}" title="ID kopieren" aria-label="ID kopieren">{{ icon('copy') }}</button>
+{%- endmacro %}
+
+{% macro device_chip(device_id) -%}
+<span class="idchip">{{ device_id | device_id }}</span>
 {%- endmacro %}

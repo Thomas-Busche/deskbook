@@ -13,7 +13,8 @@ Deskbook läuft als eigene kleine Webanwendung neben deinem RustDesk-Server. Ein
 - **Einträge** mit RustDesk-ID, Name, Tags und Notiz. Sie lassen sich suchen und nach Tags filtern und in andere Adressbücher kopieren oder verschieben.
 - **Verbinden / Dateien / ID kopieren** direkt aus der Liste, auch auf dem Handy mit installierter RustDesk-App.
 - **Suche** über alle Adressbücher, auf die du Zugriff hast.
-- **Import und Export** als CSV (Excel-kompatibel), Export zusätzlich als JSON.
+- **Import und Export** auf einer eigenen Seite je Adressbuch: CSV (Excel-kompatibel), Export zusätzlich als JSON.
+- **Eigenes Logo** mit Link zur eigenen Website (optional).
 - **Rollen**:
   - *Administrator*: darf alles.
   - *Benutzer*: verwaltet eigene Bücher.
@@ -88,9 +89,16 @@ location / {
 | `DESKBOOK_LOGIN_WINDOW_MINUTES` | `15` | Zeitfenster und Dauer der Sperre |
 | `DESKBOOK_SECRET_KEY` | generiert | Schlüssel für Sitzungen; sonst wird er in `/data/secret_key` erzeugt |
 | `DESKBOOK_WORKERS` / `DESKBOOK_THREADS` | `2` / `4` | gunicorn-Prozesse und -Threads |
+| `DESKBOOK_LOGO` | – | Pfad zu einem eigenen Logo; ohne Angabe wird `/data/logo.svg`, `.png`, `.webp` oder `.jpg` verwendet, falls vorhanden |
+| `DESKBOOK_BRAND_URL` | – | Link unter dem Logo, z. B. `https://example.org` (nur http/https) |
+| `DESKBOOK_BRAND_LABEL` | Hostname | Text des Links unter dem Logo |
 | `TZ` | `Europe/Berlin` | Zeitzone für die Anzeige |
 
-Alle Daten liegen in `/data`: die SQLite-Datenbank `deskbook.sqlite3` und `secret_key`. Für ein Backup reicht dieses Verzeichnis.
+Alle Daten liegen in `/data`: die SQLite-Datenbank `deskbook.sqlite3`, `secret_key` und ein optionales Logo. Für ein Backup reicht dieses Verzeichnis.
+
+### Eigenes Logo
+
+Lege ein quadratisches Bild als `logo.png` (oder `.svg`, `.webp`, `.jpg`) in das Datenverzeichnis und starte den Container neu. Das Logo erscheint in der Seitenleiste, auf der Anmeldeseite und als Favicon. Mit `DESKBOOK_BRAND_URL` steht darunter ein Link zu deiner Website.
 
 ## RustDesk-Clients
 

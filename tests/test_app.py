@@ -435,3 +435,53 @@ def test_session_expires(app):
     with client.session_transaction() as sess:
         sess["login_at"] -= app.config["SESSION_HOURS"] * 3600 + 1
     assert client.get("/").status_code == 302
+
+
+# --- import/export page and branding -------------------------------------------------------
+
+
+def test_import_export_page(app):
+    make_user(app, "anna")
+    make_user(app, "bernd", role="viewer")
+    s = Session(app.test_client(), "anna", PW)
+    book = new_book(s)
+    page = s.get(f"/books/{book}/transfer").get_data(as_text=True)
+    assert f"/books/{book}/export.csv" in page and f"/books/{book}/import" in page
+    assert f"/books/{book}/transfer" in s.get(f"/books/{book}").get_data(as_text=True)
+    # An import without a file goes back to the import/export page.
+    resp = s.post(f"/books/{book}/import", {}, content_type="multipart/form-data")
+    assert resp.status_code == 302 and resp.headers["Location"].endswith(f"/books/{book}/transfer")
+    # Someone without access gets a 404, as for the book itself.
+    other = Session(app.test_client(), "bernd", PW)
+    assert other.get(f"/books/{book}/transfer").status_code == 404
+
+
+def test_branding_off_by_default(client):
+    assert client.get("/brand/logo").status_code == 404
+    assert "brandblock-link" not in client.get("/login").get_data(as_text=True)
+
+
+def test_branding_logo_and_link(tmp_path):
+    from app import create_app
+
+    (tmp_path / "logo.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+    app = create_app(
+        {
+            "TESTING": True,
+            "DATA_DIR": str(tmp_path),
+            "SECRET_KEY": "x",
+            "BRAND_URL": "https://www.example.org/",
+        }
+    )
+    client = app.test_client()
+    resp = client.get("/brand/logo")
+    assert resp.status_code == 200 and resp.mimetype == "image/svg+xml"
+    html = client.get("/login").get_data(as_text=True)
+    assert 'href="https://www.example.org/"' in html and ">example.org<" in html.replace("\n", "")
+
+
+def test_branding_rejects_unsafe_link(tmp_path):
+    from app import create_app
+
+    app = create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "x", "BRAND_URL": "javascript:alert(1)"})
+    assert "javascript:" not in app.test_client().get("/login").get_data(as_text=True)
