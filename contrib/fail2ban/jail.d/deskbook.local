@@ -1,0 +1,19 @@
+# fail2ban jail for Deskbook: ban an address after 10 failed logins in
+# 10 minutes for one hour. Copy to /etc/fail2ban/jail.d/ and adjust logpath.
+#
+#   fail2ban-client -t && fail2ban-client reload
+#   fail2ban-client status deskbook
+
+[deskbook]
+enabled  = true
+filter   = deskbook
+port     = http,https
+logpath  = /var/log/nginx/access.log
+maxretry = 10
+findtime = 600
+bantime  = 3600
+
+# Plesk: the jail needs its own action, otherwise nothing is banned
+# ("No actions were defined"). After adding it: fail2ban-client reload --restart deskbook
+# logpath = /var/www/vhosts/system/<domain>/logs/proxy_access_ssl_log
+# action  = iptables-multiport[name="deskbook", port="80,443", protocol="tcp"]

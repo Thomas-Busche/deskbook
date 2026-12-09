@@ -75,13 +75,16 @@ Deskbook gehört **hinter einen Reverse Proxy mit HTTPS** (nginx, Caddy, Traefik
 
 ```nginx
 location / {
+    client_max_body_size 2m;
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
 ```
+
+Eine kommentierte Fassung mit optionaler Login-Bremse liegt in [`contrib/nginx/deskbook.conf`](contrib/nginx/deskbook.conf).
 
 ## Einstellungen
 
@@ -120,8 +123,39 @@ Lege ein quadratisches Bild als `logo.png` (oder `.svg`, `.webp`, `.jpg`) in das
 - Sitzungen werden serverseitig geführt: Abmelden macht ein kopiertes Cookie wertlos. Unter „Mein Konto“ siehst du alle angemeldeten Geräte und kannst sie einzeln oder alle anderen abmelden. Passwortwechsel und Ein- oder Ausschalten von 2FA melden alle anderen Geräte ab.
 - Sperre nach Fehlversuchen je Benutzer und IP-Adresse, je IP-Adresse und je Benutzer insgesamt; auch die Passwortabfrage in angemeldeten Sitzungen ist begrenzt. Ein Fremder kann den echten Benutzer so nicht von dessen eigener Adresse aussperren.
 - CSRF-Schutz für alle Formulare, strikte Content-Security-Policy, HSTS und `__Host-`-Cookie über HTTPS.
-- Für zusätzlichen Schutz vor Rate-Raten empfiehlt sich eine Begrenzung im Reverse Proxy (z. B. nginx `limit_req` für `/login`) oder fail2ban auf das Proxy-Log.
-- `DESKBOOK_TRUST_PROXY=1` nur setzen, wenn genau ein Reverse Proxy davor die Client-Adresse anhängt (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` oder `$remote_addr`) und der Container-Port nicht öffentlich erreichbar ist.
+- Gegen massenhaftes Raten hilft zusätzlich fail2ban auf das Proxy-Log oder `limit_req` in nginx, siehe [Empfohlene Einrichtung](#empfohlene-einrichtung).
+- `DESKBOOK_TRUST_PROXY=1` nur setzen, wenn genau ein Reverse Proxy davor die Client-Adresse setzt (nginx: `proxy_set_header X-Forwarded-For $remote_addr;`) und der Container-Port nicht öffentlich erreichbar ist.
+
+## Empfohlene Einrichtung
+
+Checkliste für den Betrieb im Internet, von wichtig nach optional:
+
+1. **Nur über HTTPS erreichbar.** Container-Port an `127.0.0.1` binden (`"127.0.0.1:8080:8080"`), davor ein Reverse Proxy mit gültigem Zertifikat. `DESKBOOK_SECURE_COOKIES` bleibt auf `1`. Deskbook setzt dann selbst HSTS und ein `__Host-`-Cookie.
+2. **Proxy richtig einstellen.** `DESKBOOK_TRUST_PROXY=1` und im Proxy `X-Forwarded-For $remote_addr` (überschreiben, nicht anhängen) sowie `X-Forwarded-Proto $scheme`. Nur so sieht Deskbook die echte Client-Adresse, und die Sperren je IP-Adresse greifen. Prüfen: Unter **Verwaltung → Protokoll** müssen nach einer Anmeldung die öffentlichen Adressen der Benutzer stehen, nicht die des Proxys.
+3. **Uploads begrenzen.** `client_max_body_size 2m` im Proxy. CSV-Dateien sind klein; größere Anfragen werden vor der App abgewiesen.
+4. **Container härten.** `read_only`, `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit` und `pids_limit` wie im [Schnellstart](#schnellstart-mit-docker). Deskbook läuft ohnehin als unprivilegierter Benutzer und schreibt nur nach `/data`.
+5. **Erstes Passwort ändern, 2FA einschalten.** Das Startpasswort aus dem Log gilt nur für die erste Anmeldung. Alle Administratoren sollten unter **Mein Konto** die Zwei-Faktor-Anmeldung einschalten und die Wiederherstellungscodes sicher ablegen.
+6. **fail2ban für die Anmeldeseite.** Deskbook sperrt nach Fehlversuchen schon selbst (siehe Tabelle oben, Standard 15 Minuten). fail2ban sperrt die angreifende Adresse zusätzlich komplett in der Firewall:
+   ```sh
+   cp contrib/fail2ban/filter.d/deskbook.conf /etc/fail2ban/filter.d/
+   cp contrib/fail2ban/jail.d/deskbook.local  /etc/fail2ban/jail.d/
+   # logpath in deskbook.local an das Access-Log des Proxys anpassen, dann testen:
+   fail2ban-regex /var/log/nginx/access.log /etc/fail2ban/filter.d/deskbook.conf
+   fail2ban-client -t && fail2ban-client reload
+   fail2ban-client status deskbook
+   ```
+   Gezählt werden fehlgeschlagene Anmeldungen und 2FA-Codes (HTTP 401) sowie Anfragen während einer Sperre (HTTP 429). Vorgabe: 10 Fehlversuche in 10 Minuten sperren die Adresse für eine Stunde. Eigene feste Adressen gehören in `ignoreip`, sonst sperrt man sich bei Tippfehlern selbst aus. Eine Sperre gilt für Port 80/443 des ganzen Servers.
+7. **Datensicherung.** Das Verzeichnis `/data` regelmäßig sichern, am besten auf einen anderen Rechner. Es enthält die Datenbank, `secret_key` und das Logo. Für eine konsistente Kopie bei laufendem Betrieb auf dem Host: `sqlite3 <datenverzeichnis>/deskbook.sqlite3 ".backup '/pfad/deskbook-$(date +%F).sqlite3'"` oder den Container kurz anhalten.
+8. **Updates.** Neue Versionen erscheinen als Image `ghcr.io/thomas-busche/deskbook:<version>`. Eine feste Version statt `latest` eintragen, dann `docker compose pull && docker compose up -d`. Datenbankänderungen laufen beim Start automatisch; vorher `/data` sichern.
+9. **Optional: Login-Bremse im Proxy.** nginx `limit_req` für `/login`, siehe [`contrib/nginx/deskbook.conf`](contrib/nginx/deskbook.conf).
+
+### Hinweise für Plesk
+
+- Subdomain anlegen, Zertifikat über **SSL/TLS-Zertifikate** (Let's Encrypt), unter **Apache & nginx** den Proxy-Modus von nginx ausschalten (nginx bedient die Seite allein) und die Regeln aus `contrib/nginx/deskbook.conf` als **Zusätzliche nginx-Anweisungen** eintragen, dort mit `location ~ ^/` statt `location /`.
+- `client_max_body_size` gehört dort in den `location`-Block; auf Server-Ebene setzt Plesk den Wert bereits selbst.
+- Das Access-Log liegt unter `/var/www/vhosts/system/<domain>/logs/proxy_access_ssl_log`.
+- fail2ban: Die Plesk-Jails tragen ihre Aktion einzeln ein. Für `deskbook` deshalb die auskommentierte `action`-Zeile in `deskbook.local` aktivieren und mit `fail2ban-client reload --restart deskbook` laden, sonst meldet fail2ban „No actions were defined“ und sperrt nichts. Plesk zeigt den Jail in seiner Oberfläche nicht an; Status und Entsperren über `fail2ban-client status deskbook` und `fail2ban-client set deskbook unbanip <IP>`.
+- Die Plesk-Firewall löscht beim Übernehmen von Regeln die iptables-Regeln von Docker. Danach `systemctl restart docker`, damit Container-Ports wie die von RustDesk wieder erreichbar sind.
 
 ## Online-Status
 
