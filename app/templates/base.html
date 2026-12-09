@@ -36,6 +36,14 @@
 {% macro navlink(endpoint, label, icon_name, active) -%}
 <a href="{{ url_for(endpoint) }}" class="navlink{{ ' active' if active }}"{% if active %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ label }}</span></a>
 {%- endmacro %}
+{% macro installbar() -%}
+<div class="installbar" id="installbar" hidden>
+  <span class="installbar-icon"><img src="{{ url_for('static', filename='icon-192.png') }}" alt="" width="36" height="36"></span>
+  <span class="installbar-text" data-install-text>{{ app_title }} als App auf diesem Gerät installieren.</span>
+  <button type="button" class="btn btn-primary btn-sm" data-install hidden>Installieren</button>
+  <button type="button" class="iconbtn" data-install-close title="Ausblenden" aria-label="Ausblenden">{{ icon('x') }}</button>
+</div>
+{%- endmacro %}
 {% macro flashes() -%}
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
@@ -103,6 +111,7 @@
         </span>
       </header>
       <main class="content">
+        {{ installbar() }}
         {{ flashes() }}
         {% block content %}{% endblock %}
       </main>
@@ -113,7 +122,8 @@
   <div class="auth">
     {{ brand_block('auth') }}
     <main class="auth-main">
-      {{ flashes() }}
+      {{ installbar() }}
+        {{ flashes() }}
       {{ self.content() }}
     </main>
     <footer class="footer">{{ app_title }} {{ app_version }}</footer>

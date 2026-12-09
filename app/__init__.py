@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from flask import Flask, abort, jsonify, render_template, request, send_file, send_from_directory, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.6.0"
+__version__ = "1.6.1"
 
 
 def _env_bool(name, default):

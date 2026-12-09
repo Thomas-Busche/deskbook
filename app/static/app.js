@@ -160,3 +160,59 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   });
 }
+
+// Offer to install Deskbook as an app. Chrome, Edge and Samsung Internet fire
+// beforeinstallprompt; iPhone/iPad have no prompt, so they get a short how-to instead.
+(() => {
+  const bar = document.getElementById("installbar");
+  if (!bar) {
+    return;
+  }
+  const KEY = "deskbook-install-dismissed";
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  let dismissed = false;
+  try {
+    dismissed = window.localStorage.getItem(KEY) === "1";
+  } catch (_e) {
+    // storage blocked: show the bar, it can still be closed for this page
+  }
+  if (standalone || dismissed) {
+    return;
+  }
+  const button = bar.querySelector("[data-install]");
+  const text = bar.querySelector("[data-install-text]");
+  let deferred = null;
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    deferred = event;
+    button.hidden = false;
+    bar.hidden = false;
+  });
+  button.addEventListener("click", async () => {
+    if (!deferred) {
+      return;
+    }
+    deferred.prompt();
+    await deferred.userChoice;
+    deferred = null;
+    bar.hidden = true;
+  });
+  bar.querySelector("[data-install-close]").addEventListener("click", () => {
+    bar.hidden = true;
+    try {
+      window.localStorage.setItem(KEY, "1");
+    } catch (_e) {
+      // ignore
+    }
+  });
+  window.addEventListener("appinstalled", () => {
+    bar.hidden = true;
+  });
+
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (ios) {
+    text.textContent = "Als App installieren: unten auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen.";
+    bar.hidden = false;
+  }
+})();
