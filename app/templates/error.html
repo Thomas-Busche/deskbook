@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Fehler {{ code }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Fehler {{ code }}</h1>
+  <p>{{ message }}</p>
+  <p><a class="btn" href="{{ url_for('views.index') }}">Zur Übersicht</a></p>
+</section>
+{% endblock %}

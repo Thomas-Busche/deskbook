@@ -1,0 +1,23 @@
+# Beispiel: Deskbook hinter einem Reverse Proxy (nginx, Traefik, Caddy …) mit HTTPS.
+services:
+  deskbook:
+    image: ghcr.io/thomas-busche/deskbook:latest
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Berlin
+      DESKBOOK_TITLE: Deskbook
+      # Hinter einem Reverse Proxy, der X-Forwarded-For/-Proto setzt:
+      DESKBOOK_TRUST_PROXY: "1"
+      # Nur für einen Test ohne HTTPS auf "0" setzen:
+      DESKBOOK_SECURE_COOKIES: "1"
+      # Optional: festes Startpasswort für den ersten Admin (sonst steht es im Log):
+      # DESKBOOK_ADMIN_PASSWORD: "bitte-ändern"
+    volumes:
+      # Benanntes Volume. Bei einem Verzeichnis (./data:/data) vorher: chown 10001:10001 ./data
+      - deskbook-data:/data
+    ports:
+      # Nur lokal; der Reverse Proxy leitet https://… hierher weiter.
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  deskbook-data:

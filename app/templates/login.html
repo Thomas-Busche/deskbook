@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Anmelden{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Anmelden</h1>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <label>Benutzername
+      <input type="text" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" required autofocus>
+    </label>
+    <label>Passwort
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="remember" value="1" {{ 'checked' if remember }}>
+      Angemeldet bleiben ({{ config.REMEMBER_DAYS }} Tage)
+    </label>
+    <p class="hint">Nur auf eigenen Geräten verwenden. Ohne Haken endet die Anmeldung, wenn du den Browser schließt, spätestens nach {{ config.SESSION_HOURS }} Stunden.</p>
+    <button type="submit" class="btn btn-primary">Anmelden</button>
+  </form>
+</section>
+{% endblock %}

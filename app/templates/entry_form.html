@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}{{ 'Gerät bearbeiten' if entry else 'Gerät hinzufügen' }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a> › <a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a> › {{ 'Bearbeiten' if entry else 'Gerät hinzufügen' }}</nav>
+<section class="card narrow">
+  <h1>{{ 'Gerät bearbeiten' if entry else 'Gerät hinzufügen' }}</h1>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <label>RustDesk-ID
+      <input type="text" name="device_id" value="{{ data.get('raw_device_id') or data.get('device_id') or '' }}" class="mono" inputmode="text" maxlength="64" placeholder="z. B. 401 516 225" required {{ '' if entry else 'autofocus' }}>
+    </label>
+    <label>Name
+      <input type="text" name="name" value="{{ data.get('name', '') }}" maxlength="100" placeholder="z. B. Büro-PC Thomas" required>
+    </label>
+    <label>Tags <span class="muted">(optional, mit Komma trennen)</span>
+      <input type="text" name="tags" value="{{ data.get('tags', '') }}" maxlength="400" placeholder="z. B. Büro, Windows">
+    </label>
+    <label>Notiz <span class="muted">(optional)</span>
+      <textarea name="note" rows="4" maxlength="2000">{{ data.get('note', '') }}</textarea>
+    </label>
+    <p class="hint">Bitte hier keine Passwörter speichern – RustDesk fragt beim Verbinden danach.</p>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Speichern</button>
+      {% if not entry %}<button type="submit" name="another" value="1" class="btn">Speichern &amp; weiteres Gerät</button>{% endif %}
+      <a class="btn btn-ghost" href="{{ url_for('views.book', book_id=book.id) }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

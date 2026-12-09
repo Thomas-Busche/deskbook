@@ -1,0 +1,127 @@
+# Deskbook
+
+Selbst gehostetes **Mehrbenutzer-Adressbuch für [RustDesk](https://rustdesk.com)**, mit Benutzerverwaltung, Gruppen, geteilten Adressbüchern und optionaler Zwei-Faktor-Anmeldung.
+
+Deskbook läuft als eigene kleine Webanwendung neben deinem RustDesk-Server. Ein Klick auf **Verbinden** öffnet den installierten, offiziellen RustDesk-Client über einen `rustdesk://`-Link. Der Client muss dafür an keinem API-Server angemeldet sein, und am RustDesk-Server ändert sich nichts. Deskbook funktioniert mit dem offiziellen kostenlosen `rustdesk-server` (hbbs/hbbr) und Schlüsselpflicht (`-k`).
+
+> Deskbook ist ein unabhängiges Projekt und steht in keiner Verbindung zu RustDesk oder Purslane Ltd.
+
+## Funktionen
+
+- **Adressbücher**: Jeder Benutzer kann beliebig viele anlegen, umbenennen, löschen und an andere übertragen.
+- **Teilen** mit einzelnen Benutzern oder ganzen Gruppen, wahlweise *Lesen* oder *Lesen & Schreiben*.
+- **Einträge** mit RustDesk-ID, Name, Tags und Notiz. Sie lassen sich suchen und nach Tags filtern und in andere Adressbücher kopieren oder verschieben.
+- **Verbinden / Dateien / ID kopieren** direkt aus der Liste, auch auf dem Handy mit installierter RustDesk-App.
+- **Suche** über alle Adressbücher, auf die du Zugriff hast.
+- **Import und Export** als CSV (Excel-kompatibel), Export zusätzlich als JSON.
+- **Rollen**:
+  - *Administrator*: darf alles.
+  - *Benutzer*: verwaltet eigene Bücher.
+  - *Nur lesen*: kann nie etwas ändern.
+- **Benutzergruppen** zum gemeinsamen Teilen.
+- **Sicherheit**:
+  - Passwort-Hashing mit scrypt und Sperre nach Fehlversuchen
+  - optionale **2FA (TOTP)** mit Wiederherstellungscodes
+  - „Angemeldet bleiben“
+  - CSRF-Schutz und strenge Content-Security-Policy
+  - keine externen Ressourcen
+  - Container läuft ohne root-Rechte
+- **Protokoll** aller Änderungen und Anmeldungen für Administratoren.
+- Läuft im Hell- und Dunkelmodus, auf PC und Handy, und lässt sich als App anheften.
+
+Passwörter für RustDesk-Verbindungen speichert Deskbook absichtlich nicht.
+
+## Schnellstart mit Docker
+
+```yaml
+services:
+  deskbook:
+    image: ghcr.io/thomas-busche/deskbook:latest
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Berlin
+      DESKBOOK_TRUST_PROXY: "1"
+    volumes:
+      - deskbook-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  deskbook-data:
+```
+
+```sh
+docker compose up -d
+docker compose logs deskbook | grep "Erster Administrator"
+```
+
+Beim ersten Start legt Deskbook den Benutzer `admin` mit einem zufälligen Passwort an. Es steht einmalig im Log und muss bei der ersten Anmeldung geändert werden. Alternativ setzt du es vorab mit `DESKBOOK_ADMIN_PASSWORD`.
+
+Deskbook gehört **hinter einen Reverse Proxy mit HTTPS** (nginx, Caddy, Traefik, Plesk …). Ohne HTTPS funktionieren die Anmelde-Cookies nicht. Zum Ausprobieren ohne HTTPS gibt es `DESKBOOK_SECURE_COOKIES=0`.
+
+### Beispiel nginx
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+## Einstellungen
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `DESKBOOK_TITLE` | `Deskbook` | Name in der Oberfläche und in der Authenticator-App |
+| `DESKBOOK_TRUST_PROXY` | `0` | `1` hinter einem Reverse Proxy, damit Client-IP und HTTPS korrekt erkannt werden |
+| `DESKBOOK_SECURE_COOKIES` | `1` | Cookies nur über HTTPS senden |
+| `DESKBOOK_ADMIN_USERNAME` | `admin` | Name des ersten Administrators |
+| `DESKBOOK_ADMIN_PASSWORD` | zufällig | Passwort des ersten Administrators (nur beim allerersten Start) |
+| `DESKBOOK_SESSION_HOURS` | `12` | Höchstdauer einer Anmeldung ohne „Angemeldet bleiben“ |
+| `DESKBOOK_REMEMBER_DAYS` | `30` | Dauer einer Anmeldung mit „Angemeldet bleiben“ |
+| `DESKBOOK_PASSWORD_MIN_LENGTH` | `10` | Mindestlänge für Passwörter |
+| `DESKBOOK_LOGIN_MAX_FAILS_USER` | `5` | Fehlversuche je Benutzer bis zur Sperre |
+| `DESKBOOK_LOGIN_MAX_FAILS_IP` | `20` | Fehlversuche je IP-Adresse bis zur Sperre |
+| `DESKBOOK_LOGIN_WINDOW_MINUTES` | `15` | Zeitfenster und Dauer der Sperre |
+| `DESKBOOK_SECRET_KEY` | generiert | Schlüssel für Sitzungen; sonst wird er in `/data/secret_key` erzeugt |
+| `DESKBOOK_WORKERS` / `DESKBOOK_THREADS` | `2` / `4` | gunicorn-Prozesse und -Threads |
+| `TZ` | `Europe/Berlin` | Zeitzone für die Anzeige |
+
+Alle Daten liegen in `/data`: die SQLite-Datenbank `deskbook.sqlite3` und `secret_key`. Für ein Backup reicht dieses Verzeichnis.
+
+## RustDesk-Clients
+
+Am Client stellst du nur wie gewohnt ID-Server, Relay-Server und Key deines Servers ein. Das Feld **API-Server bleibt leer**, eine Anmeldung im Client ist nicht nötig. Die Links öffnen den Client mit:
+
+- `rustdesk://connection/new/<ID>`: Fernsteuerung
+- `rustdesk://file-transfer/<ID>`: Dateiübertragung
+
+Damit die Links funktionieren, muss RustDesk installiert sein. Die portable Version registriert das `rustdesk://`-Schema nicht.
+
+## CSV-Format
+
+```csv
+device_id;name;tags;note
+401516225;Büro-PC;Büro, Windows;Arbeitszimmer
+```
+
+Trennzeichen `;` oder `,`. Nur `device_id` ist Pflicht; erkannt werden auch die Spaltennamen `id`, `alias`, `notiz` usw.
+
+## Entwicklung
+
+```sh
+python -m venv .venv
+. .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+pytest
+DESKBOOK_DATA_DIR=./data DESKBOOK_SECURE_COOKIES=0 flask --app wsgi run --debug
+```
+
+Images für `linux/amd64` und `linux/arm64` baut GitHub Actions bei jedem Push auf `main` (`latest`) und bei Tags `v*` (z. B. `1.0.0`) und legt sie in der GitHub Container Registry ab.
+
+## Lizenz
+
+[MIT](LICENSE)

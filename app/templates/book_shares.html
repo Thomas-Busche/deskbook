@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, role_badge, user_label with context %}
+{% block title %}Teilen: {{ book.name }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a> › <a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a> › Teilen</nav>
+<h1>„{{ book.name }}“ teilen</h1>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Freigaben</h2>
+    {% if shares %}
+    <table class="table">
+      <thead><tr><th>Für</th><th>Recht</th><th></th></tr></thead>
+      <tbody>
+        {% for s in shares %}
+        <tr>
+          <td>
+            {% if s.group_id %}<span class="badge badge-group">Gruppe</span> {{ s.group_name }}
+            {% else %}{{ user_label(s.username, s.display_name) }}
+              {% if s.role == 'viewer' %}<span class="muted small">(kann nur lesen)</span>{% endif %}
+            {% endif %}
+          </td>
+          <td>{{ 'Lesen & Schreiben' if s.permission == 'write' else 'Lesen' }}</td>
+          <td class="right">
+            <form method="post" action="{{ url_for('views.book_share_delete', book_id=book.id, share_id=s.id) }}" data-confirm="Freigabe entfernen?">
+              {{ csrf() }}
+              <button type="submit" class="btn btn-danger-ghost btn-sm">Entfernen</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">Dieses Adressbuch ist noch mit niemandem geteilt.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Neue Freigabe</h2>
+    <form method="post" class="form">
+      {{ csrf() }}
+      <label>Mit
+        <select name="target" required>
+          <option value="">Benutzer oder Gruppe wählen …</option>
+          {% if groups %}
+          <optgroup label="Gruppen">
+            {% for gr in groups %}<option value="group:{{ gr.id }}">{{ gr.name }}</option>{% endfor %}
+          </optgroup>
+          {% endif %}
+          <optgroup label="Benutzer">
+            {% for u in users %}<option value="user:{{ u.id }}">{{ u.display_name or u.username }} ({{ u.username }})</option>{% endfor %}
+          </optgroup>
+        </select>
+      </label>
+      <label>Recht
+        <select name="permission">
+          <option value="read">Lesen – ansehen, verbinden, exportieren</option>
+          <option value="write">Lesen &amp; Schreiben – auch Einträge ändern</option>
+        </select>
+      </label>
+      <p class="hint">Gibt es schon eine Freigabe für dieselbe Person oder Gruppe, wird das Recht angepasst. Benutzer mit der Rolle „Nur lesen“ können nie schreiben.</p>
+      <button type="submit" class="btn btn-primary">Freigeben</button>
+    </form>
+  </section>
+</div>
+
+<section class="card section">
+  <h2>Besitzer übertragen</h2>
+  <p class="muted small">Der neue Besitzer kann das Adressbuch verwalten, teilen und löschen. Der bisherige Besitzer behält Schreibrechte.</p>
+  <form method="post" action="{{ url_for('views.book_transfer', book_id=book.id) }}" class="form-row" data-confirm="Besitz wirklich übertragen?">
+    {{ csrf() }}
+    <select name="new_owner" required>
+      <option value="">Neuen Besitzer wählen …</option>
+      {% for u in users if u.role in ('admin', 'editor') %}
+      <option value="{{ u.id }}">{{ u.display_name or u.username }} ({{ u.username }})</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn">Übertragen</button>
+  </form>
+</section>
+{% endblock %}

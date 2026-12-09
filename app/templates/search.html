@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "macros.html" import connect_buttons with context %}
+{% block title %}Suche{% endblock %}
+{% block content %}
+<h1>Suche in allen Adressbüchern</h1>
+<form method="get" class="toolbar">
+  <input type="search" name="q" value="{{ q }}" placeholder="Name, ID, Tag oder Notiz …" aria-label="Suchen" autofocus>
+  <button type="submit" class="btn btn-primary">Suchen</button>
+</form>
+
+{% if q %}
+  {% if results %}
+  <div class="table-wrap">
+  <table class="table entries">
+    <thead><tr><th>Name</th><th>RustDesk-ID</th><th>Adressbuch</th><th>Tags</th><th class="right">Aktionen</th></tr></thead>
+    <tbody>
+      {% for e, book, access in results %}
+      <tr>
+        <td class="strong">{{ e.name }}{% if e.note %}<div class="muted small">{{ e.note | truncate(80) }}</div>{% endif %}</td>
+        <td class="mono nowrap">{{ e.device_id | device_id }}</td>
+        <td><a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a></td>
+        <td>{% for t in e.tags | tags %}<span class="tag">{{ t }}</span>{% endfor %}</td>
+        <td class="right"><div class="rowactions">{{ connect_buttons(e.device_id) }}</div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">{{ results | length }} Treffer{% if results | length >= 500 %} (Anzeige auf 500 begrenzt){% endif %}</p>
+  {% else %}
+  <p class="empty">Keine Treffer für „{{ q }}“.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}

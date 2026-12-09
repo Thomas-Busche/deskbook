@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, role_badge with context %}
+{% block title %}Mein Konto{% endblock %}
+{% block content %}
+<h1>Mein Konto</h1>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Profil</h2>
+    <dl class="facts">
+      <dt>Benutzername</dt><dd>{{ g.user.username }}</dd>
+      <dt>Rolle</dt><dd>{{ role_badge(g.user.role) }}</dd>
+      <dt>Letzte Anmeldung</dt><dd>{{ g.user.last_login_at | localtime }}</dd>
+    </dl>
+    <form method="post" class="form">
+      {{ csrf() }}
+      <label>Anzeigename
+        <input type="text" name="display_name" value="{{ g.user.display_name }}" maxlength="100">
+      </label>
+      <button type="submit" class="btn">Speichern</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Passwort ändern</h2>
+    {% if g.user.must_change_password %}
+    <p class="flash flash-warning">Bitte lege jetzt ein eigenes Passwort fest.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('auth.change_password') }}" class="form">
+      {{ csrf() }}
+      <label>Aktuelles Passwort
+        <input type="password" name="current_password" autocomplete="current-password" required>
+      </label>
+      <label>Neues Passwort
+        <input type="password" name="new_password" autocomplete="new-password" minlength="{{ config.PASSWORD_MIN_LENGTH }}" required>
+      </label>
+      <label>Neues Passwort wiederholen
+        <input type="password" name="new_password_repeat" autocomplete="new-password" minlength="{{ config.PASSWORD_MIN_LENGTH }}" required>
+      </label>
+      <p class="hint">Mindestens {{ config.PASSWORD_MIN_LENGTH }} Zeichen. Danach werden alle anderen Sitzungen abgemeldet.</p>
+      <button type="submit" class="btn btn-primary">Passwort ändern</button>
+    </form>
+  </section>
+</div>
+
+<section class="card section">
+  <h2>Zwei-Faktor-Anmeldung (2FA)</h2>
+  {% if g.user.totp_secret %}
+  <p><span class="badge badge-on">Aktiv</span> Bei der Anmeldung wird zusätzlich ein Code aus deiner Authenticator-App abgefragt.</p>
+  <p class="muted small">Noch {{ recovery_left }} von 10 Wiederherstellungscodes übrig.
+    {% if recovery_left < 3 %}<strong>Erzeuge bald neue.</strong>{% endif %}</p>
+  <div class="grid-2">
+    <form method="post" action="{{ url_for('auth.totp_recovery') }}" class="form">
+      {{ csrf() }}
+      <h3 class="h3">Neue Wiederherstellungscodes</h3>
+      <p class="hint">Die bisherigen Codes werden ungültig.</p>
+      <label>Passwort <input type="password" name="current_password" autocomplete="current-password" required></label>
+      <button type="submit" class="btn">Neue Codes erzeugen</button>
+    </form>
+    <form method="post" action="{{ url_for('auth.totp_disable') }}" class="form" data-confirm="Zwei-Faktor-Anmeldung wirklich abschalten?">
+      {{ csrf() }}
+      <h3 class="h3">2FA abschalten</h3>
+      <label>Passwort <input type="password" name="current_password" autocomplete="current-password" required></label>
+      <label>Aktueller 2FA-Code <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="mono" required></label>
+      <button type="submit" class="btn btn-danger-ghost">Abschalten</button>
+    </form>
+  </div>
+  {% else %}
+  <p><span class="badge badge-off">Aus</span> Schütze dein Konto zusätzlich mit einer Authenticator-App (z. B. Microsoft oder Google Authenticator, Aegis, Bitwarden).</p>
+  <a class="btn btn-primary" href="{{ url_for('auth.totp_setup') }}">2FA einrichten</a>
+  {% endif %}
+</section>
+{% endblock %}

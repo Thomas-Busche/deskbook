@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}{{ 'Benutzer bearbeiten' if user else 'Neuer Benutzer' }}{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<nav class="crumbs"><a href="{{ url_for('admin.users') }}">Benutzer</a> › {{ user.username if user else 'Neu' }}</nav>
+
+<div class="grid-2">
+  <section class="card">
+    <h1>{{ 'Benutzer bearbeiten' if user else 'Neuer Benutzer' }}</h1>
+    <form method="post" class="form">
+      {{ csrf() }}
+      {% if user %}
+      <label>Benutzername <input type="text" value="{{ user.username }}" disabled></label>
+      {% else %}
+      <label>Benutzername
+        <input type="text" name="username" value="{{ form.get('username', '') }}" maxlength="64" autocomplete="off" autocapitalize="none" required autofocus>
+      </label>
+      {% endif %}
+      <label>Anzeigename <span class="muted">(optional)</span>
+        <input type="text" name="display_name" value="{{ form.get('display_name', '') }}" maxlength="100">
+      </label>
+      <label>Rolle
+        <select name="role">
+          {% for key, label in roles.items() %}
+          <option value="{{ key }}" {{ 'selected' if form.get('role', 'editor') == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      {% if user %}
+      <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if user.active }}> Konto aktiv</label>
+      {% else %}
+      <label>Startpasswort <span class="muted">(leer lassen = zufällig erzeugen)</span>
+        <input type="password" name="password" autocomplete="new-password">
+      </label>
+      <p class="hint">Der Benutzer muss das Passwort bei der ersten Anmeldung ändern.</p>
+      {% endif %}
+      <fieldset>
+        <legend>Gruppen</legend>
+        {% for gr in groups %}
+        <label class="check"><input type="checkbox" name="groups" value="{{ gr.id }}" {{ 'checked' if gr.id in member_of }}> {{ gr.name }}</label>
+        {% else %}
+        <p class="muted small">Noch keine Gruppen angelegt.</p>
+        {% endfor %}
+      </fieldset>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{{ 'Speichern' if user else 'Anlegen' }}</button>
+        <a class="btn btn-ghost" href="{{ url_for('admin.users') }}">Abbrechen</a>
+      </div>
+    </form>
+  </section>
+
+  {% if user %}
+  <div>
+    <section class="card">
+      <h2>Passwort zurücksetzen</h2>
+      <form method="post" action="{{ url_for('admin.user_password', user_id=user.id) }}" class="form" data-confirm="Passwort von {{ user.username }} zurücksetzen? Laufende Sitzungen werden beendet.">
+        {{ csrf() }}
+        <label>Neues Passwort <span class="muted">(leer lassen = zufällig erzeugen)</span>
+          <input type="password" name="password" autocomplete="new-password">
+        </label>
+        <p class="hint">Der Benutzer muss es bei der nächsten Anmeldung ändern. Eine Anmeldesperre wird aufgehoben.</p>
+        <button type="submit" class="btn">Zurücksetzen</button>
+      </form>
+    </section>
+    <section class="card section">
+      <h2>Zwei-Faktor-Anmeldung</h2>
+      {% if user.totp_secret %}
+      <p><span class="badge badge-on">Aktiv</span></p>
+      <form method="post" action="{{ url_for('admin.user_2fa_reset', user_id=user.id) }}" data-confirm="2FA von {{ user.username }} abschalten? Nur tun, wenn der Benutzer sein Gerät verloren hat.">
+        {{ csrf() }}
+        <p class="hint">Für den Fall, dass das Handy und die Wiederherstellungscodes verloren sind. Laufende Sitzungen werden beendet.</p>
+        <button type="submit" class="btn">2FA zurücksetzen</button>
+      </form>
+      {% else %}
+      <p><span class="badge badge-off">Aus</span> <span class="muted small">Der Benutzer kann 2FA im eigenen Konto einrichten.</span></p>
+      {% endif %}
+    </section>
+    {% if user.id != g.user.id %}
+    <section class="card section danger">
+      <h2>Benutzer löschen</h2>
+      <p class="muted small">Seine Adressbücher gehen an dich über.</p>
+      <a class="btn btn-danger-ghost" href="{{ url_for('admin.user_delete', user_id=user.id) }}">Löschen …</a>
+    </section>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

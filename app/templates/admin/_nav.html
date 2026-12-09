@@ -1,0 +1,5 @@
+<nav class="subnav" aria-label="Verwaltung">
+  <a href="{{ url_for('admin.users') }}" class="{{ 'active' if request.endpoint.startswith('admin.user') }}">Benutzer</a>
+  <a href="{{ url_for('admin.groups') }}" class="{{ 'active' if request.endpoint.startswith('admin.group') }}">Gruppen</a>
+  <a href="{{ url_for('admin.audit_log') }}" class="{{ 'active' if request.endpoint == 'admin.audit_log' }}">Protokoll</a>
+</nav>

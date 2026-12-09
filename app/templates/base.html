@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %}{% if self.title() %} · {% endif %}{{ app_title }}</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
+  <script src="{{ url_for('static', filename='app.js') }}?v={{ app_version }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('views.index') }}">
+      <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="24" height="24">
+      <span>{{ app_title }}</span>
+    </a>
+    {% if g.user %}
+    <nav class="mainnav" aria-label="Hauptmenü">
+      <a href="{{ url_for('views.index') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('views.') and request.endpoint != 'views.search' }}">Adressbücher</a>
+      <a href="{{ url_for('views.search') }}" class="{{ 'active' if request.endpoint == 'views.search' }}">Suche</a>
+      {% if g.user.role == 'admin' %}
+      <a href="{{ url_for('admin.users') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.') }}">Verwaltung</a>
+      {% endif %}
+    </nav>
+    <div class="usermenu">
+      <a href="{{ url_for('auth.account') }}" class="user" title="Mein Konto">{{ g.user.display_name or g.user.username }}</a>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-ghost btn-sm">Abmelden</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="flashes" role="status">
+        {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    {{ app_title }} {{ app_version }} · Adressbuch für RustDesk
+  </footer>
+</body>
+</html>

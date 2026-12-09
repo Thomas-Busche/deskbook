@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Adressbuch löschen{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a> › <a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a> › Löschen</nav>
+<section class="card narrow danger">
+  <h1>Adressbuch löschen</h1>
+  <p>„<strong>{{ book.name }}</strong>“ wird mit allen {{ count }} Einträgen und allen Freigaben endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>
+  <p class="muted small">Tipp: Vorher als <a href="{{ url_for('views.book_export', book_id=book.id, fmt='csv') }}">CSV exportieren</a>.</p>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <label>Zur Bestätigung den Namen des Adressbuchs eingeben
+      <input type="text" name="confirm_name" autocomplete="off" required>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-danger">Endgültig löschen</button>
+      <a class="btn btn-ghost" href="{{ url_for('views.book', book_id=book.id) }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

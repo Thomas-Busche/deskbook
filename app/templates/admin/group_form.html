@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf, role_badge with context %}
+{% set editing = group and group.get('id') %}
+{% block title %}{{ 'Gruppe bearbeiten' if editing else 'Neue Gruppe' }}{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<nav class="crumbs"><a href="{{ url_for('admin.groups') }}">Gruppen</a> › {{ group.name if editing else 'Neu' }}</nav>
+<section class="card narrow">
+  <h1>{{ 'Gruppe bearbeiten' if editing else 'Neue Gruppe' }}</h1>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <label>Name
+      <input type="text" name="name" value="{{ group.name if group else '' }}" maxlength="64" required autofocus>
+    </label>
+    <label>Beschreibung <span class="muted">(optional)</span>
+      <input type="text" name="description" value="{{ group.description if group else '' }}" maxlength="300">
+    </label>
+    <fieldset>
+      <legend>Mitglieder</legend>
+      {% for u in users %}
+      <label class="check">
+        <input type="checkbox" name="members" value="{{ u.id }}" {{ 'checked' if u.id in members }}>
+        {{ u.display_name or u.username }} <span class="muted small">({{ u.username }})</span> {{ role_badge(u.role) }}
+        {% if not u.active %}<span class="badge badge-off">Deaktiviert</span>{% endif %}
+      </label>
+      {% endfor %}
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Speichern</button>
+      <a class="btn btn-ghost" href="{{ url_for('admin.groups') }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

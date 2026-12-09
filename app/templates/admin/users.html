@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import role_badge with context %}
+{% block title %}Benutzer{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<div class="pagehead">
+  <h1>Benutzer</h1>
+  <a class="btn btn-primary" href="{{ url_for('admin.user_new') }}">Neuer Benutzer</a>
+</div>
+<div class="table-wrap">
+<table class="table">
+  <thead>
+    <tr><th>Benutzer</th><th>Rolle</th><th>Gruppen</th><th class="num">Adressbücher</th><th>Letzte Anmeldung</th><th>2FA</th><th>Status</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for u in users %}
+    <tr class="{{ '' if u.active else 'inactive' }}">
+      <td><span class="strong">{{ u.username }}</span>{% if u.display_name %}<div class="muted small">{{ u.display_name }}</div>{% endif %}</td>
+      <td>{{ role_badge(u.role) }}</td>
+      <td class="small">{{ u.group_names or '–' }}</td>
+      <td class="num">{{ u.book_count }}</td>
+      <td class="nowrap">{{ u.last_login_at | localtime }}</td>
+      <td>{% if u.totp_secret %}<span class="badge badge-on">An</span>{% else %}<span class="badge badge-off">Aus</span>{% endif %}</td>
+      <td>
+        {% if not u.active %}<span class="badge badge-off">Deaktiviert</span>
+        {% elif u.must_change_password %}<span class="badge badge-warn">Passwort ändern</span>
+        {% else %}<span class="badge badge-on">Aktiv</span>{% endif %}
+      </td>
+      <td class="right"><a class="btn btn-sm" href="{{ url_for('admin.user_edit', user_id=u.id) }}">Bearbeiten</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<section class="card section">
+  <h2>Rollen</h2>
+  <dl class="facts">
+    <dt>Administrator</dt><dd>Darf alles: Benutzer, Gruppen und alle Adressbücher verwalten, Protokoll einsehen.</dd>
+    <dt>Benutzer</dt><dd>Legt eigene Adressbücher an, verwaltet und teilt sie und arbeitet in geteilten Büchern je nach Freigabe.</dd>
+    <dt>Nur lesen</dt><dd>Sieht nur Adressbücher, die mit ihm geteilt sind, und kann verbinden und exportieren – nie ändern.</dd>
+  </dl>
+</section>
+{% endblock %}

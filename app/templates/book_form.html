@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}{{ 'Adressbuch bearbeiten' if book else 'Neues Adressbuch' }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('views.index') }}">Adressbücher</a> ›
+  {% if book %}<a href="{{ url_for('views.book', book_id=book.id) }}">{{ book.name }}</a> › Bearbeiten{% else %}Neu{% endif %}</nav>
+<section class="card narrow">
+  <h1>{{ 'Adressbuch bearbeiten' if book else 'Neues Adressbuch' }}</h1>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <label>Name
+      <input type="text" name="name" value="{{ name }}" maxlength="100" required autofocus>
+    </label>
+    <label>Beschreibung <span class="muted">(optional)</span>
+      <textarea name="description" maxlength="500" rows="3">{{ description }}</textarea>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">{{ 'Speichern' if book else 'Anlegen' }}</button>
+      <a class="btn btn-ghost" href="{{ url_for('views.book', book_id=book.id) if book else url_for('views.index') }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Benutzer löschen{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<section class="card narrow danger">
+  <h1>Benutzer löschen</h1>
+  <p>Der Benutzer <strong>{{ user.username }}</strong> wird endgültig gelöscht.
+    {% if book_count %}Seine {{ book_count }} Adressbuch/-bücher gehen an dich (<strong>{{ g.user.username }}</strong>) über.{% endif %}
+  </p>
+  <p class="muted small">Wenn der Zugang nur vorübergehend gesperrt werden soll, deaktiviere das Konto stattdessen.</p>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <label>Zur Bestätigung den Benutzernamen eingeben
+      <input type="text" name="confirm_name" autocomplete="off" required>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-danger">Endgültig löschen</button>
+      <a class="btn btn-ghost" href="{{ url_for('admin.user_edit', user_id=user.id) }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

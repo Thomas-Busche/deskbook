@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}2FA einrichten{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('auth.account') }}">Mein Konto</a> › 2FA einrichten</nav>
+<section class="card narrow">
+  <h1>Zwei-Faktor-Anmeldung einrichten</h1>
+  <ol class="steps">
+    <li>Öffne deine Authenticator-App und füge ein neues Konto hinzu.</li>
+    <li>Scanne diesen QR-Code:
+      <div class="qr"><img src="{{ qr }}" alt="QR-Code für die Authenticator-App" width="220" height="220"></div>
+      <p class="hint">Scannen nicht möglich? Diesen Schlüssel von Hand eingeben:</p>
+      <p><span class="mono secret">{{ secret }}</span> <button type="button" class="btn btn-ghost btn-sm" data-copy="{{ secret | replace(' ', '') }}">Kopieren</button></p>
+    </li>
+    <li>Gib zur Bestätigung den Code aus der App und dein Passwort ein.</li>
+  </ol>
+  <form method="post" class="form">
+    {{ csrf() }}
+    <label>Code aus der App
+      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="mono code-input" required autofocus>
+    </label>
+    <label>Dein Passwort
+      <input type="password" name="current_password" autocomplete="current-password" required>
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Aktivieren</button>
+      <a class="btn btn-ghost" href="{{ url_for('auth.account') }}">Abbrechen</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf with context %}
+{% block title %}Gruppen{% endblock %}
+{% block content %}
+{% include "admin/_nav.html" %}
+<div class="pagehead">
+  <div>
+    <h1>Gruppen</h1>
+    <p class="muted">Mit Gruppen teilst du ein Adressbuch mit mehreren Benutzern auf einmal.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('admin.group_new') }}">Neue Gruppe</a>
+</div>
+{% if groups %}
+<div class="table-wrap">
+<table class="table">
+  <thead><tr><th>Name</th><th class="num">Mitglieder</th><th class="num">Freigaben</th><th></th></tr></thead>
+  <tbody>
+    {% for gr in groups %}
+    <tr>
+      <td><span class="strong">{{ gr.name }}</span>{% if gr.description %}<div class="muted small">{{ gr.description }}</div>{% endif %}</td>
+      <td class="num">{{ gr.member_count }}</td>
+      <td class="num">{{ gr.share_count }}</td>
+      <td class="right">
+        <div class="rowactions">
+          <a class="btn btn-sm" href="{{ url_for('admin.group_edit', group_id=gr.id) }}">Bearbeiten</a>
+          <form method="post" action="{{ url_for('admin.group_delete', group_id=gr.id) }}" data-confirm="Gruppe „{{ gr.name }}“ löschen? Ihre {{ gr.share_count }} Freigabe(n) entfallen.">
+            {{ csrf() }}
+            <button type="submit" class="btn btn-danger-ghost btn-sm">Löschen</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="empty">Noch keine Gruppen angelegt.</p>
+{% endif %}
+{% endblock %}

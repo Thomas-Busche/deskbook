@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "macros.html" import access_badge, user_label with context %}
+{% block title %}Adressbücher{% endblock %}
+
+{% macro book_table(rows, show_owner) %}
+<div class="table-wrap">
+<table class="table">
+  <thead>
+    <tr>
+      <th>Name</th>
+      {% if show_owner %}<th>Besitzer</th>{% endif %}
+      <th class="num">Einträge</th>
+      <th>Zugriff</th>
+      <th>Geändert</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for book, access in rows %}
+    <tr>
+      <td>
+        <a href="{{ url_for('views.book', book_id=book.id) }}" class="strong">{{ book.name }}</a>
+        {% if book.description %}<div class="muted small">{{ book.description }}</div>{% endif %}
+      </td>
+      {% if show_owner %}<td>{{ user_label(book.owner_username, book.owner_display) }}</td>{% endif %}
+      <td class="num">{{ book.entry_count }}</td>
+      <td>{{ access_badge(access) }}</td>
+      <td class="nowrap">{{ book.updated_at | localtime }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="pagehead">
+  <h1>Adressbücher</h1>
+  {% if can_create %}
+  <a class="btn btn-primary" href="{{ url_for('views.book_new') }}">Neues Adressbuch</a>
+  {% endif %}
+</div>
+
+{% if can_create or own %}
+<section class="section">
+  <h2>Meine Adressbücher</h2>
+  {% if own %}
+    {{ book_table(own, false) }}
+  {% else %}
+    <p class="empty">Du hast noch kein Adressbuch. Lege oben dein erstes an.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="section">
+  <h2>Mit mir geteilt</h2>
+  {% if shared %}
+    {{ book_table(shared, true) }}
+  {% else %}
+    <p class="empty">Noch hat niemand ein Adressbuch mit dir geteilt.</p>
+  {% endif %}
+</section>
+
+{% if others %}
+<section class="section">
+  <h2>Alle weiteren Adressbücher <span class="muted small">(sichtbar als Administrator)</span></h2>
+  {{ book_table(others, true) }}
+</section>
+{% endif %}
+{% endblock %}

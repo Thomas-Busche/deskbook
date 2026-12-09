@@ -1,0 +1,131 @@
+"""Deskbook – self-hosted, multi-user address book for RustDesk clients."""
+
+import logging
+import os
+import secrets
+from datetime import timedelta
+
+from flask import Flask, render_template
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+__version__ = "1.0.0"
+
+
+def _env_bool(name, default):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on", "y")
+
+
+def _load_secret(data_dir):
+    """Secret key from the environment, or generated once and kept in the data directory."""
+    env_secret = os.environ.get("DESKBOOK_SECRET_KEY")
+    if env_secret:
+        return env_secret
+    path = os.path.join(data_dir, "secret_key")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            return fh.read().strip()
+    secret = secrets.token_urlsafe(48)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(secret)
+    return secret
+
+
+def create_app(test_config=None):
+    app = Flask(__name__)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+    data_dir = os.environ.get("DESKBOOK_DATA_DIR", "/data")
+    app.config.update(
+        DATA_DIR=data_dir,
+        DATABASE=None,
+        APP_TITLE=os.environ.get("DESKBOOK_TITLE", "Deskbook"),
+        TIMEZONE=os.environ.get("TZ", "Europe/Berlin"),
+        TRUST_PROXY=_env_bool("DESKBOOK_TRUST_PROXY", False),
+        ADMIN_USERNAME=os.environ.get("DESKBOOK_ADMIN_USERNAME", "admin"),
+        ADMIN_PASSWORD=os.environ.get("DESKBOOK_ADMIN_PASSWORD"),
+        LOGIN_MAX_FAILS_USER=int(os.environ.get("DESKBOOK_LOGIN_MAX_FAILS_USER", "5")),
+        LOGIN_MAX_FAILS_IP=int(os.environ.get("DESKBOOK_LOGIN_MAX_FAILS_IP", "20")),
+        LOGIN_WINDOW_MINUTES=int(os.environ.get("DESKBOOK_LOGIN_WINDOW_MINUTES", "15")),
+        PASSWORD_MIN_LENGTH=int(os.environ.get("DESKBOOK_PASSWORD_MIN_LENGTH", "10")),
+        SESSION_COOKIE_NAME="deskbook_session",
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=_env_bool("DESKBOOK_SECURE_COOKIES", True),
+        # Without "remember me" a login lasts until the browser closes, at most SESSION_HOURS.
+        SESSION_HOURS=int(os.environ.get("DESKBOOK_SESSION_HOURS", "12")),
+        REMEMBER_DAYS=int(os.environ.get("DESKBOOK_REMEMBER_DAYS", "30")),
+        PERMANENT_SESSION_LIFETIME=timedelta(days=int(os.environ.get("DESKBOOK_REMEMBER_DAYS", "30"))),
+        MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+        TESTING=False,
+    )
+    if test_config:
+        app.config.update(test_config)
+    if not app.config["DATABASE"]:
+        app.config["DATABASE"] = os.path.join(app.config["DATA_DIR"], "deskbook.sqlite3")
+
+    os.makedirs(app.config["DATA_DIR"], exist_ok=True)
+    app.secret_key = app.config.get("SECRET_KEY") or _load_secret(app.config["DATA_DIR"])
+
+    if app.config["TRUST_PROXY"]:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    from . import admin, auth, db, filters, views
+
+    db.init_app(app)
+    auth.init_app(app)
+    filters.init_app(app)
+    app.register_blueprint(auth.bp)
+    app.register_blueprint(views.bp)
+    app.register_blueprint(admin.bp)
+
+    @app.after_request
+    def security_headers(response):
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+            "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+        )
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if response.mimetype == "text/html":
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    @app.get("/healthz")
+    def healthz():
+        db.get_db().execute("SELECT 1").fetchone()
+        return {"status": "ok", "version": __version__}
+
+    @app.errorhandler(400)
+    def bad_request(e):
+        from werkzeug.exceptions import BadRequest
+
+        message = getattr(e, "description", None)
+        if not message or message == BadRequest.description:
+            message = "Die Anfrage war ungültig."
+        return render_template("error.html", code=400, message=message), 400
+
+    @app.errorhandler(403)
+    def forbidden(_e):
+        return render_template("error.html", code=403, message="Dafür fehlt dir die Berechtigung."), 403
+
+    @app.errorhandler(404)
+    def not_found(_e):
+        return render_template("error.html", code=404, message="Diese Seite gibt es nicht."), 404
+
+    @app.errorhandler(413)
+    def too_large(_e):
+        return render_template("error.html", code=413, message="Die Datei ist zu groß (max. 2 MB)."), 413
+
+    @app.context_processor
+    def inject_globals():
+        return {"app_title": app.config["APP_TITLE"], "app_version": __version__}
+
+    return app

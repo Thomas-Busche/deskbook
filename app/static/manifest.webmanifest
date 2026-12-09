@@ -1,0 +1,12 @@
+{
+  "name": "Deskbook",
+  "short_name": "Deskbook",
+  "description": "Adressbuch für RustDesk",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fa",
+  "theme_color": "#1f6feb",
+  "icons": [
+    { "src": "/static/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

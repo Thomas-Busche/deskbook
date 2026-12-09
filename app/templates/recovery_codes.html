@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Wiederherstellungscodes{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ '2FA ist aktiv' if first else 'Neue Wiederherstellungscodes' }}</h1>
+  <p>Bewahre diese Codes sicher auf, zum Beispiel ausgedruckt oder in deinem Passwort-Manager. Jeder Code funktioniert <strong>genau einmal</strong>, falls du keinen Zugriff auf deine Authenticator-App hast.</p>
+  <p class="flash flash-warning">Die Codes werden nur jetzt angezeigt.</p>
+  <ul class="codes mono">
+    {% for c in codes %}<li>{{ c }}</li>{% endfor %}
+  </ul>
+  <div class="form-actions">
+    <button type="button" class="btn" data-copy="{{ codes | join('\n') }}">Alle kopieren</button>
+    <a class="btn btn-primary" href="{{ url_for('auth.account') }}">Ich habe die Codes gesichert</a>
+  </div>
+</section>
+{% endblock %}
