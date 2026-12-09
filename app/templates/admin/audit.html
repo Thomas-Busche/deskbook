@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Protokoll{% endblock %}
 {% block content %}
-{% include "admin/_nav.html" %}
-<h1>Protokoll</h1>
+<div class="pagehead">
+  <div>
+    <h1>Protokoll</h1>
+    <p class="muted">{% if retention_days %}Einträge werden nach {{ retention_days }} Tagen automatisch gelöscht{% else %}Einträge werden nicht automatisch gelöscht{% endif %}{% if g.user.role == 'admin' %} · <a href="{{ url_for('admin.settings_page') }}">ändern</a>{% endif %}</p>
+  </div>
+</div>
 <form method="get" class="toolbar">
   <input type="search" name="q" value="{{ q }}" placeholder="Benutzer, Aktion, Details oder IP …" aria-label="Protokoll durchsuchen">
   <button type="submit" class="btn">Suchen</button>

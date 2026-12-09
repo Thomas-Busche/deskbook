@@ -12,6 +12,10 @@ services:
       DESKBOOK_SECURE_COOKIES: "1"
       # Optional: festes Startpasswort für den ersten Admin (sonst steht es im Log):
       # DESKBOOK_ADMIN_PASSWORD: "bitte-ändern"
+      # Protokolleinträge nach so vielen Tagen löschen (0 = nie); in der Oberfläche änderbar:
+      DESKBOOK_AUDIT_RETENTION_DAYS: "90"
+      # Der Reverse Proxy protokolliert die Zugriffe schon; keine zweite Kopie im Container-Log:
+      DESKBOOK_ACCESS_LOG: "0"
     # Härtung: nur lesbares Dateisystem, keine Zusatzrechte, Ressourcen begrenzt.
     read_only: true
     tmpfs:
@@ -22,6 +26,12 @@ services:
       - no-new-privileges:true
     mem_limit: 256m
     pids_limit: 200
+    # Container-Log begrenzen (Docker rotiert es sonst nie).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       # Benanntes Volume. Bei einem Verzeichnis (./data:/data) vorher: chown 61000:61000 ./data
       - deskbook-data:/data

@@ -6,7 +6,7 @@ import secrets
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
-from . import rustdesk, settings
+from . import housekeeping, rustdesk, settings
 from .auth import admin_required, clear_login_locks, validate_password
 from .db import audit, get_db
 from .perms import ROLES
@@ -187,7 +187,7 @@ def user_2fa_reset(user_id):
     db.execute("DELETE FROM recovery_codes WHERE user_id = ?", (user_id,))
     audit("user.2fa_reset", f"2FA von '{user['username']}' zurückgesetzt")
     db.commit()
-    flash(f"2FA von {user['username']} ist abgeschaltet. Er kann sie im eigenen Konto neu einrichten.", "success")
+    flash(f"2FA von {user['username']} ist abgeschaltet. Die Einrichtung ist im eigenen Konto neu möglich.", "success")
     return redirect(url_for("admin.user_edit", user_id=user_id))
 
 
@@ -322,6 +322,20 @@ def settings_page():
     test = None
     if request.method == "POST":
         action = request.form.get("action", "save")
+        if action == "retention":
+            days, error = settings.validate_retention(request.form.get("retention_days", "")[:10])
+            if error:
+                flash(error, "error")
+                return redirect(url_for("admin.settings_page"))
+            settings.save({settings.RETENTION_KEY: str(days)}, g.user["id"])
+            audit("settings.retention", f"Protokoll aufbewahren: {f'{days} Tage' if days else 'unbegrenzt'}")
+            get_db().commit()
+            removed = housekeeping.run()
+            msg = "Gespeichert."
+            if removed:
+                msg += f" {removed} ältere Protokolleinträge wurden gelöscht."
+            flash(msg, "success")
+            return redirect(url_for("admin.settings_page"))
         if action == "reset":
             settings.delete(settings.RUSTDESK_KEYS)
             rustdesk.clear_cache()
@@ -360,6 +374,10 @@ def settings_page():
         env_host=current_app.config["RUSTDESK_HOST"],
         env_port=current_app.config["RUSTDESK_PORT"],
         test=test,
+        retention_days=settings.audit_retention_days(),
+        retention_source=settings.retention_source(),
+        env_retention=current_app.config["AUDIT_RETENTION_DAYS"],
+        audit_stats=get_db().execute("SELECT COUNT(*) AS n, MIN(ts) AS oldest FROM audit_log").fetchone(),
     )
 
 
@@ -382,4 +400,7 @@ def audit_log():
         "SELECT * " + sql + " ORDER BY id DESC LIMIT ? OFFSET ?",
         params + [AUDIT_PAGE_SIZE, (page - 1) * AUDIT_PAGE_SIZE],
     ).fetchall()
-    return render_template("admin/audit.html", rows=rows, q=q, page=page, pages=pages, total=total)
+    return render_template(
+        "admin/audit.html", rows=rows, q=q, page=page, pages=pages, total=total,
+        retention_days=settings.audit_retention_days(),
+    )

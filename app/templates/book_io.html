@@ -38,7 +38,7 @@
         <span class="choice-icon">{{ icon('code') }}</span>
         <span class="choice-text">
           <span class="strong">JSON</span>
-          <span class="muted small">Für Skripte und als Sicherung, inklusive Name und Beschreibung.</span>
+          <span class="muted small">Für Skripte und als Sicherung. Lässt sich hier ebenfalls wieder importieren.</span>
         </span>
         {{ icon('download') }}
       </a>
@@ -50,7 +50,7 @@
       <span class="card-icon">{{ icon('upload') }}</span>
       <div>
         <h2>Importieren</h2>
-        <p class="muted small">Geräte aus einer CSV-Datei in dieses Adressbuch übernehmen.</p>
+        <p class="muted small">Geräte aus einer CSV- oder JSON-Datei in dieses Adressbuch übernehmen.</p>
       </div>
     </div>
     {% if can_write %}
@@ -58,19 +58,19 @@
       {{ csrf() }}
       <label class="dropzone">
         {{ icon('upload') }}
-        <span class="strong">CSV-Datei auswählen</span>
+        <span class="strong">CSV- oder JSON-Datei auswählen</span>
         <span class="muted small">oder hierher ziehen · max. 2 MB, {{ max_rows }} Zeilen</span>
         <span class="dropzone-name small"></span>
-        <input type="file" name="file" accept=".csv,text/csv" required>
+        <input type="file" name="file" accept=".csv,.json,text/csv,application/json" required>
       </label>
-      <label class="check"><input type="checkbox" name="overwrite" value="1"> Vorhandene IDs überschreiben (Name, Tags und Notiz)</label>
+      <label class="check"><input type="checkbox" name="overwrite" value="1"> Vorhandene IDs überschreiben (nur Spalten, die in der Datei vorkommen)</label>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">{{ icon('upload') }}<span>Importieren</span></button>
       </div>
     </form>
     <details class="help">
       <summary>Dateiformat</summary>
-      <p class="small">Erste Zeile mit Spaltennamen, Trennzeichen „;“ oder „,“. Nur <code>device_id</code> ist Pflicht. Andere Spaltennamen wie <code>id</code>, <code>alias</code> oder <code>notiz</code> werden ebenfalls erkannt.</p>
+      <p class="small">Erste Zeile mit Spaltennamen, Trennzeichen „;“ oder „,“. Nur <code>device_id</code> ist Pflicht. Andere Spaltennamen wie <code>id</code>, <code>alias</code> oder <code>notiz</code> werden ebenfalls erkannt. JSON: der eigene Export oder eine Liste von Objekten mit denselben Feldern.</p>
       <pre class="codeblock">device_id;name;tags;note
 401516225;Büro-PC;Büro, Windows;Empfang
 55295831;Laptop Vertrieb;Mobil;</pre>

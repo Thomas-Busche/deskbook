@@ -73,4 +73,42 @@
     </ul>
   </section>
 </div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <span class="card-icon">{{ icon('activity') }}</span>
+      <div>
+        <h2>Protokoll aufbewahren</h2>
+        <p class="muted small">Ältere Einträge im Protokoll löscht Deskbook automatisch, einmal pro Stunde.</p>
+      </div>
+    </div>
+    <div class="statusline {{ 'statusline-on' if retention_days else 'statusline-off' }}">
+      <span class="statusline-dot"></span>
+      <span>{% if retention_days %}Einträge werden nach {{ retention_days }} Tagen gelöscht{% else %}Einträge werden nie gelöscht{% endif %}
+      <span class="muted small">· {{ 'in der Oberfläche festgelegt' if retention_source == 'ui' else 'Vorgabe (' ~ env_retention ~ ' Tage)' }}</span></span>
+    </div>
+    <form method="post" class="form">
+      {{ csrf() }}
+      <div class="fieldrow">
+        <label class="port">Tage
+          <input type="text" name="retention_days" value="{{ retention_days }}" inputmode="numeric" maxlength="4">
+        </label>
+      </div>
+      <p class="hint">0 = nie löschen. Zurzeit {{ audit_stats.n }} {{ 'Eintrag' if audit_stats.n == 1 else 'Einträge' }}{% if audit_stats.oldest %}, ältester vom {{ audit_stats.oldest | localtime }}{% endif %}. Abgelaufene Anmeldungen und alte Fehlversuche räumt Deskbook unabhängig davon auf.</p>
+      <div class="form-actions">
+        <button type="submit" name="action" value="retention" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Warum aufräumen?</h2>
+    <ul class="plainlist">
+      <li>Das Protokoll enthält Benutzernamen und IP-Adressen, also personenbezogene Daten. Sie sollten nur so lange gespeichert werden, wie sie gebraucht werden.</li>
+      <li>Für die Nachverfolgung von Änderungen und Anmeldungen reichen in der Regel 90 Tage.</li>
+      <li>Wird ein Benutzer gelöscht, bleibt sein Name in alten Protokolleinträgen stehen, bis diese ablaufen.</li>
+    </ul>
+  </section>
+</div>
 {% endblock %}

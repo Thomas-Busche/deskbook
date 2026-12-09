@@ -67,7 +67,7 @@
       <h2>Zwei-Faktor-Anmeldung</h2>
       {% if user.totp_secret %}
       <p><span class="badge badge-on">Aktiv</span></p>
-      <form method="post" action="{{ url_for('admin.user_2fa_reset', user_id=user.id) }}" data-confirm="2FA von {{ user.username }} abschalten? Nur tun, wenn der Benutzer sein Gerät verloren hat.">
+      <form method="post" action="{{ url_for('admin.user_2fa_reset', user_id=user.id) }}" data-confirm="2FA von {{ user.username }} abschalten? Nur tun, wenn das Gerät mit der Authenticator-App verloren ist.">
         {{ csrf() }}
         <p class="hint">Für den Fall, dass das Handy und die Wiederherstellungscodes verloren sind. Laufende Sitzungen werden beendet.</p>
         <button type="submit" class="btn">2FA zurücksetzen</button>

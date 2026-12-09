@@ -53,6 +53,10 @@ services:
       - no-new-privileges:true
     mem_limit: 256m
     pids_limit: 200
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       - deskbook-data:/data
     ports:
@@ -109,6 +113,8 @@ Eine kommentierte Fassung mit optionaler Login-Bremse liegt in [`contrib/nginx/d
 | `DESKBOOK_BRAND_LABEL` | Hostname | Text des Links unter dem Logo |
 | `DESKBOOK_RUSTDESK_HOST` | – | Vorgabe für die Adresse deines hbbs (Online-Status); in der Oberfläche änderbar |
 | `DESKBOOK_RUSTDESK_PORT` | `21115` | Port für die Online-Abfrage (Hauptport von hbbs minus 1) |
+| `DESKBOOK_AUDIT_RETENTION_DAYS` | `90` | Protokolleinträge nach so vielen Tagen automatisch löschen, `0` = nie; in der Oberfläche änderbar |
+| `DESKBOOK_ACCESS_LOG` | `1` | `0` schaltet das Zugriffslog von gunicorn ab (sinnvoll hinter einem Reverse Proxy, der selbst protokolliert) |
 | `TZ` | `Europe/Berlin` | Zeitzone für die Anzeige |
 
 Alle Daten liegen in `/data`: die SQLite-Datenbank `deskbook.sqlite3`, `secret_key` und ein optionales Logo. Für ein Backup reicht dieses Verzeichnis.
@@ -145,9 +151,10 @@ Checkliste für den Betrieb im Internet, von wichtig nach optional:
    fail2ban-client status deskbook
    ```
    Gezählt werden fehlgeschlagene Anmeldungen und 2FA-Codes (HTTP 401) sowie Anfragen während einer Sperre (HTTP 429). Vorgabe: 10 Fehlversuche in 10 Minuten sperren die Adresse für eine Stunde. Eigene feste Adressen gehören in `ignoreip`, sonst sperrt man sich bei Tippfehlern selbst aus. Eine Sperre gilt für Port 80/443 des ganzen Servers.
-7. **Datensicherung.** Das Verzeichnis `/data` regelmäßig sichern, am besten auf einen anderen Rechner. Es enthält die Datenbank, `secret_key` und das Logo. Für eine konsistente Kopie bei laufendem Betrieb auf dem Host: `sqlite3 <datenverzeichnis>/deskbook.sqlite3 ".backup '/pfad/deskbook-$(date +%F).sqlite3'"` oder den Container kurz anhalten.
-8. **Updates.** Neue Versionen erscheinen als Image `ghcr.io/thomas-busche/deskbook:<version>`. Eine feste Version statt `latest` eintragen, dann `docker compose pull && docker compose up -d`. Datenbankänderungen laufen beim Start automatisch; vorher `/data` sichern.
-9. **Optional: Login-Bremse im Proxy.** nginx `limit_req` für `/login`, siehe [`contrib/nginx/deskbook.conf`](contrib/nginx/deskbook.conf).
+7. **Datenschutz: Protokolle begrenzen.** Das Protokoll enthält Benutzernamen und IP-Adressen. Deskbook löscht Einträge nach 90 Tagen (unter **Verwaltung → Einstellungen** änderbar), abgelaufene Anmeldungen und alte Fehlversuche räumt es selbst auf. Außerhalb von Deskbook: `DESKBOOK_ACCESS_LOG=0` und eine Größenbegrenzung für das Container-Log (`logging:` wie im Schnellstart); das Access-Log des Proxys rotiert in der Regel logrotate.
+8. **Datensicherung.** Das Verzeichnis `/data` regelmäßig sichern, am besten auf einen anderen Rechner. Es enthält die Datenbank, `secret_key` und das Logo. Für eine konsistente Kopie bei laufendem Betrieb auf dem Host: `sqlite3 <datenverzeichnis>/deskbook.sqlite3 ".backup '/pfad/deskbook-$(date +%F).sqlite3'"` oder den Container kurz anhalten.
+9. **Updates.** Neue Versionen erscheinen als Image `ghcr.io/thomas-busche/deskbook:<version>`. Eine feste Version statt `latest` eintragen, dann `docker compose pull && docker compose up -d`. Datenbankänderungen laufen beim Start automatisch; vorher `/data` sichern.
+10. **Optional: Login-Bremse im Proxy.** nginx `limit_req` für `/login`, siehe [`contrib/nginx/deskbook.conf`](contrib/nginx/deskbook.conf).
 
 ### Hinweise für Plesk
 
@@ -182,7 +189,7 @@ Am Client stellst du nur wie gewohnt ID-Server, Relay-Server und Key deines Serv
 
 Damit die Links funktionieren, muss RustDesk installiert sein. Die portable Version registriert das `rustdesk://`-Schema nicht.
 
-## CSV-Format
+## Import und Export
 
 ```csv
 device_id;name;tags;note
@@ -190,6 +197,8 @@ device_id;name;tags;note
 ```
 
 Trennzeichen `;` oder `,`. Nur `device_id` ist Pflicht; erkannt werden auch die Spaltennamen `id`, `alias`, `notiz` usw.
+
+Auch der JSON-Export lässt sich wieder importieren, ebenso eine einfache Liste von Objekten mit denselben Feldern (`tags` als Text oder Liste). Mit „Vorhandene IDs überschreiben“ ändert der Import nur die Felder, die in der Datei vorkommen: Eine Datei mit nur `device_id` und `name` lässt Tags und Notizen unverändert.
 
 ## Entwicklung
 

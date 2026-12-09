@@ -579,13 +579,72 @@ def _csv_safe(value):
     return value
 
 
+IMPORT_ALIASES = {
+    "device_id": {"device_id", "id", "rustdesk_id", "rustdesk-id", "geräte-id", "geraete-id"},
+    "name": {"name", "alias", "bezeichnung"},
+    "tags": {"tags", "tag", "gruppe"},
+    "note": {"note", "notiz", "bemerkung", "beschreibung"},
+}
+
+
+class ImportProblem(ValueError):
+    """The uploaded file cannot be read; the message is shown to the user."""
+
+
+def _column_map(names):
+    """Map our field names to the column/key names found in the file (first match wins)."""
+    column = {}
+    for raw in names:
+        key = (raw or "").strip().lower()
+        for target, aliases in IMPORT_ALIASES.items():
+            if key in aliases and target not in column:
+                column[target] = raw
+    return column
+
+
+def _read_csv(text):
+    try:
+        dialect = csv.Sniffer().sniff(text[:4096], delimiters=";,	")
+    except csv.Error:
+        dialect = _SemicolonDialect
+    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
+    if not reader.fieldnames:
+        raise ImportProblem("Die Datei ist leer.")
+    return _column_map(reader.fieldnames), reader
+
+
+def _read_json(text):
+    """Accept Deskbook's own export ({"entries": [...]}) or a plain list of objects."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        raise ImportProblem("Die JSON-Datei ist fehlerhaft.") from None
+    rows = data.get("entries") if isinstance(data, dict) else data
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ImportProblem("Die JSON-Datei enthält keine Liste von Einträgen.")
+    keys = []
+    for row in rows[: MAX_IMPORT_ROWS]:
+        keys += [k for k in row if k not in keys]
+    for row in rows:
+        if isinstance(row.get("tags"), list):
+            row["tags"] = ", ".join(str(t) for t in row["tags"])
+    return _column_map(keys), rows
+
+
+def _cell(row, column, field):
+    if field not in column:
+        return ""
+    value = row.get(column[field])
+    return "" if value is None else str(value).strip().lstrip("'")
+
+
 @bp.post("/books/<int:book_id>/import")
 @login_required
 def book_import(book_id):
     book, _access = load_book(book_id, "write")
     upload = request.files.get("file")
     if upload is None or not upload.filename:
-        flash("Bitte eine CSV-Datei auswählen.", "error")
+        flash("Bitte eine CSV- oder JSON-Datei auswählen.", "error")
         return redirect(url_for("views.book_io", book_id=book_id))
     raw = upload.read()
     try:
@@ -593,51 +652,44 @@ def book_import(book_id):
     except UnicodeDecodeError:
         text = raw.decode("cp1252", errors="replace")
     try:
-        dialect = csv.Sniffer().sniff(text[:4096], delimiters=";,\t")
-    except csv.Error:
-        dialect = _SemicolonDialect
-    reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-    if not reader.fieldnames:
-        flash("Die Datei ist leer.", "error")
+        if upload.filename.lower().endswith(".json") or text.lstrip()[:1] in ("{", "["):
+            column, rows = _read_json(text)
+        else:
+            column, rows = _read_csv(text)
+    except ImportProblem as exc:
+        flash(str(exc), "error")
         return redirect(url_for("views.book_io", book_id=book_id))
-    aliases = {
-        "device_id": {"device_id", "id", "rustdesk_id", "rustdesk-id", "geräte-id", "geraete-id"},
-        "name": {"name", "alias", "bezeichnung"},
-        "tags": {"tags", "tag", "gruppe"},
-        "note": {"note", "notiz", "bemerkung", "beschreibung"},
-    }
-    column = {}
-    for field in reader.fieldnames:
-        key = (field or "").strip().lower()
-        for target, names in aliases.items():
-            if key in names and target not in column:
-                column[target] = field
     if "device_id" not in column:
         flash("Spalte für die ID fehlt (erwartet: device_id oder id).", "error")
         return redirect(url_for("views.book_io", book_id=book_id))
     overwrite = request.form.get("overwrite") == "1"
+    # Only fields that exist in the file are overwritten; a file with just IDs and names
+    # keeps the tags and notes already stored.
+    update_fields = [f for f in ("name", "tags", "note") if f in column]
     db = get_db()
     added = updated = skipped = invalid = 0
-    for i, row in enumerate(reader):
+    for i, row in enumerate(rows):
         if i >= MAX_IMPORT_ROWS:
             flash(f"Nur die ersten {MAX_IMPORT_ROWS} Zeilen wurden importiert.", "warning")
             break
-        device_id = normalize_device_id((row.get(column["device_id"]) or "").lstrip("'"))
+        device_id = normalize_device_id(_cell(row, column, "device_id"))
         if not device_id:
             invalid += 1
             continue
-        name = (row.get(column.get("name", ""), "") or "").strip().lstrip("'")[:100] or device_id
-        tags = normalize_tags((row.get(column.get("tags", ""), "") or "").lstrip("'"))
-        note = (row.get(column.get("note", ""), "") or "").strip().lstrip("'")[:2000]
+        values = {
+            "name": _cell(row, column, "name")[:100] or device_id,
+            "tags": normalize_tags(_cell(row, column, "tags")),
+            "note": _cell(row, column, "note")[:2000],
+        }
         existing = db.execute(
             "SELECT id FROM entries WHERE book_id = ? AND device_id = ?", (book_id, device_id)
         ).fetchone()
         if existing:
-            if overwrite:
+            if overwrite and update_fields:
+                assignments = ", ".join(f"{f} = ?" for f in update_fields)
                 db.execute(
-                    "UPDATE entries SET name = ?, tags = ?, note = ?, updated_at = datetime('now'), "
-                    "updated_by = ? WHERE id = ?",
-                    (name, tags, note, g.user["id"], existing["id"]),
+                    f"UPDATE entries SET {assignments}, updated_at = datetime('now'), updated_by = ? WHERE id = ?",
+                    [values[f] for f in update_fields] + [g.user["id"], existing["id"]],
                 )
                 updated += 1
             else:
@@ -645,7 +697,7 @@ def book_import(book_id):
             continue
         db.execute(
             "INSERT INTO entries (book_id, device_id, name, tags, note, updated_by) VALUES (?, ?, ?, ?, ?, ?)",
-            (book_id, device_id, name, tags, note, g.user["id"]),
+            (book_id, device_id, values["name"], values["tags"], values["note"], g.user["id"]),
         )
         added += 1
     _touch_book(book_id)

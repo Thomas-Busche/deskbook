@@ -15,6 +15,8 @@ HOST_RE = re.compile(
     r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
 )
 RUSTDESK_KEYS = ("rustdesk_host", "rustdesk_port")
+RETENTION_KEY = "audit_retention_days"
+MAX_RETENTION_DAYS = 3650
 DEFAULT_RUSTDESK_PORT = 21115
 
 
@@ -53,6 +55,26 @@ def rustdesk_target():
         return host, port, "ui"
     host = current_app.config["RUSTDESK_HOST"]
     return host, current_app.config["RUSTDESK_PORT"], ("env" if host else None)
+
+
+def audit_retention_days():
+    """Days the activity log is kept; 0 keeps it forever. The interface overrides the environment."""
+    stored = all_settings().get(RETENTION_KEY)
+    if stored is not None and stored.isdigit():
+        return int(stored)
+    return current_app.config["AUDIT_RETENTION_DAYS"]
+
+
+def retention_source():
+    return "ui" if RETENTION_KEY in all_settings() else "env"
+
+
+def validate_retention(raw):
+    """Return (days, error)."""
+    raw = (raw or "").strip()
+    if not raw.isdigit() or int(raw) > MAX_RETENTION_DAYS:
+        return raw, f"Bitte eine Zahl von 0 bis {MAX_RETENTION_DAYS} Tagen eintragen (0 = nie löschen)."
+    return int(raw), None
 
 
 def validate_rustdesk(host, port):

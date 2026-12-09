@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from flask import Flask, abort, render_template, request, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 
 def _env_bool(name, default):
@@ -92,6 +92,8 @@ def create_app(test_config=None):
         # Online status: hbbs host and its NAT-test port (main port - 1). Unset = feature off.
         RUSTDESK_HOST=os.environ.get("DESKBOOK_RUSTDESK_HOST", "").strip() or None,
         RUSTDESK_PORT=int(os.environ.get("DESKBOOK_RUSTDESK_PORT", "21115")),
+        # Activity log entries older than this are deleted automatically; 0 keeps them forever.
+        AUDIT_RETENTION_DAYS=max(0, int(os.environ.get("DESKBOOK_AUDIT_RETENTION_DAYS", "90"))),
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
         TESTING=False,
     )
@@ -114,10 +116,11 @@ def create_app(test_config=None):
         # Exactly one proxy (nginx) in front: trust only the address it appends.
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
-    from . import admin, auth, db, filters, views
+    from . import admin, auth, db, filters, housekeeping, views
 
     db.init_app(app)
     auth.init_app(app)
+    housekeeping.init_app(app)
     filters.init_app(app)
     app.register_blueprint(auth.bp)
     app.register_blueprint(views.bp)
