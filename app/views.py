@@ -9,6 +9,8 @@ from flask import (
     Blueprint,
     Response,
     abort,
+    current_app,
+    jsonify,
     flash,
     g,
     redirect,
@@ -17,6 +19,7 @@ from flask import (
     url_for,
 )
 
+from . import rustdesk
 from .auth import login_required
 from .db import audit, get_db
 from .filters import normalize_device_id, normalize_tags, split_tags
@@ -496,6 +499,25 @@ class _SemicolonDialect(csv.excel):
 def _safe_filename(name):
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_") or "adressbuch"
     return cleaned[:60]
+
+
+@bp.get("/books/<int:book_id>/status")
+@login_required
+def book_status(book_id):
+    """Online state of all devices in a book, asked live from hbbs (JSON, polled by app.js)."""
+    load_book(book_id)
+    host = current_app.config["RUSTDESK_HOST"]
+    if not host:
+        resp = jsonify(available=False, reason="disabled")
+    else:
+        ids = [r["device_id"] for r in get_db().execute("SELECT device_id FROM entries WHERE book_id = ?", (book_id,))]
+        try:
+            states = rustdesk.online_states(host, current_app.config["RUSTDESK_PORT"], ids)
+            resp = jsonify(available=True, online=states)
+        except rustdesk.StatusError:
+            resp = jsonify(available=False, reason="unreachable")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @bp.get("/books/<int:book_id>/transfer")

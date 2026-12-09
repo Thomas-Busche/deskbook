@@ -729,3 +729,34 @@ a.tag:hover { text-decoration: none; background: var(--primary); color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* --- online status ------------------------------------------------------------------------------ */
+
+[hidden] { display: none !important; }
+
+.device-icon { position: relative; }
+.status-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--border-strong);
+}
+.status-dot.online { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+.status-dot.offline { background: #94a3b8; }
+.status-dot.unknown { background: transparent; border-color: transparent; }
+tr.is-online .device-icon { background: rgba(16, 185, 129, 0.12); color: #059669; }
+tr.is-offline .strong { color: var(--muted); }
+tr.is-offline .device-icon { background: var(--surface-3); color: var(--muted); }
+.online-filter { white-space: nowrap; margin-left: 0.25rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-dot.online { animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+    50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.05); }
+  }
+}

@@ -80,3 +80,76 @@ document.addEventListener("click", (event) => {
     }
   });
 });
+
+// Online status of the devices in a book, refreshed every 30 seconds while the tab is visible.
+(() => {
+  const table = document.querySelector("table[data-status-url]");
+  if (!table) {
+    return;
+  }
+  const url = table.getAttribute("data-status-url");
+  const rows = Array.from(table.querySelectorAll("tr[data-device]"));
+  const filter = document.getElementById("online-only");
+  const counter = document.querySelector("[data-online-count]");
+  let timer = null;
+
+  const applyFilter = () => {
+    const only = filter && filter.checked;
+    rows.forEach((row) => {
+      row.hidden = Boolean(only) && !row.classList.contains("is-online");
+    });
+  };
+
+  const render = (data) => {
+    let online = 0;
+    rows.forEach((row) => {
+      const dot = row.querySelector(".status-dot");
+      const state = data.available ? data.online[row.getAttribute("data-device")] : undefined;
+      row.classList.toggle("is-online", state === true);
+      row.classList.toggle("is-offline", state === false);
+      if (state === true) {
+        online += 1;
+      }
+      if (dot) {
+        dot.className = "status-dot " + (state === true ? "online" : state === false ? "offline" : "unknown");
+        dot.title = state === true ? "Online" : state === false ? "Offline" : "Status nicht verfügbar";
+      }
+    });
+    if (filter) {
+      filter.closest("label").hidden = !data.available;
+    }
+    if (counter) {
+      counter.textContent = data.available ? ` · ${online} online` : " · Online-Status nicht verfügbar";
+    }
+    applyFilter();
+  };
+
+  const refresh = async () => {
+    try {
+      const response = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+      if (!response.ok) {
+        throw new Error(String(response.status));
+      }
+      render(await response.json());
+    } catch (_err) {
+      render({ available: false });
+    }
+  };
+
+  const start = () => {
+    if (!timer) {
+      refresh();
+      timer = setInterval(refresh, 30000);
+    }
+  };
+  const stop = () => {
+    clearInterval(timer);
+    timer = null;
+  };
+
+  if (filter) {
+    filter.addEventListener("change", applyFilter);
+  }
+  document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+  start();
+})();

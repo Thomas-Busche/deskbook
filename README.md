@@ -14,6 +14,7 @@ Deskbook läuft als eigene kleine Webanwendung neben deinem RustDesk-Server. Ein
 - **Verbinden / Dateien / ID kopieren** direkt aus der Liste, auch auf dem Handy mit installierter RustDesk-App.
 - **Suche** über alle Adressbücher, auf die du Zugriff hast.
 - **Import und Export** auf einer eigenen Seite je Adressbuch: CSV (Excel-kompatibel), Export zusätzlich als JSON.
+- **Online-Status** der Geräte direkt vom eigenen RustDesk-Server (optional), mit Filter „Nur online“.
 - **Eigenes Logo** mit Link zur eigenen Website (optional).
 - **Rollen**:
   - *Administrator*: darf alles.
@@ -92,6 +93,8 @@ location / {
 | `DESKBOOK_LOGO` | – | Pfad zu einem eigenen Logo; ohne Angabe wird `/data/logo.svg`, `.png`, `.webp` oder `.jpg` verwendet, falls vorhanden |
 | `DESKBOOK_BRAND_URL` | – | Link unter dem Logo, z. B. `https://example.org` (nur http/https) |
 | `DESKBOOK_BRAND_LABEL` | Hostname | Text des Links unter dem Logo |
+| `DESKBOOK_RUSTDESK_HOST` | – | Adresse deines hbbs für den Online-Status; leer = Funktion aus |
+| `DESKBOOK_RUSTDESK_PORT` | `21115` | Port für die Online-Abfrage (Hauptport von hbbs minus 1) |
 | `TZ` | `Europe/Berlin` | Zeitzone für die Anzeige |
 
 Alle Daten liegen in `/data`: die SQLite-Datenbank `deskbook.sqlite3`, `secret_key` und ein optionales Logo. Für ein Backup reicht dieses Verzeichnis.
@@ -99,6 +102,21 @@ Alle Daten liegen in `/data`: die SQLite-Datenbank `deskbook.sqlite3`, `secret_k
 ### Eigenes Logo
 
 Lege ein quadratisches Bild als `logo.png` (oder `.svg`, `.webp`, `.jpg`) in das Datenverzeichnis und starte den Container neu. Das Logo erscheint in der Seitenleiste, auf der Anmeldeseite und als Favicon. Mit `DESKBOOK_BRAND_URL` steht darunter ein Link zu deiner Website.
+
+## Online-Status
+
+Ist `DESKBOOK_RUSTDESK_HOST` gesetzt, zeigt Deskbook neben jedem Gerät einen grünen oder grauen Punkt und aktualisiert ihn alle 30 Sekunden. Deskbook stellt dafür dieselbe Online-Abfrage an hbbs wie der RustDesk-Client selbst (Port 21115, ohne Schlüssel und ohne Anmeldung). Das funktioniert mit dem offiziellen, kostenlosen `rustdesk-server`.
+
+- „Online“ heißt: Der Client hat sich in den letzten 30 Sekunden bei deinem ID-Server gemeldet. Ob gerade jemand verbunden ist, ist daraus nicht ersichtlich.
+- Geräte, die einen anderen ID-Server benutzen, erscheinen immer als offline.
+- Deskbook darf hbbs **nicht über Loopback** (`127.0.0.1`) erreichen: Verbindungen von dort behandelt hbbs auf Port 21115 als Admin-Konsole. Laufen beide als Container auf demselben Host, nutze z. B. `host.docker.internal`:
+
+```yaml
+    environment:
+      DESKBOOK_RUSTDESK_HOST: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+```
 
 ## RustDesk-Clients
 

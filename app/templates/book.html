@@ -43,21 +43,24 @@
   </select>
   {% endif %}
   <button type="submit" class="btn">Filtern</button>
+  {% if online_status and entries %}
+  <label class="check online-filter" hidden><input type="checkbox" id="online-only"> Nur online</label>
+  {% endif %}
   {% if q or tag %}<a class="btn btn-ghost" href="{{ url_for('views.book', book_id=book.id) }}">Zurücksetzen</a>{% endif %}
 </form>
 
 {% if entries %}
 <div class="table-wrap">
-<table class="table entries">
+<table class="table entries"{% if online_status %} data-status-url="{{ url_for('views.book_status', book_id=book.id) }}"{% endif %}>
   <thead>
     <tr><th>Gerät</th><th>RustDesk-ID</th><th>Tags</th><th class="right">Aktionen</th></tr>
   </thead>
   <tbody>
     {% for e in entries %}
-    <tr>
+    <tr data-device="{{ e.device_id }}">
       <td>
         <div class="device">
-          <span class="device-icon">{{ icon('monitor') }}</span>
+          <span class="device-icon">{{ icon('monitor') }}{% if online_status %}<span class="status-dot" title="Status wird abgefragt …"></span>{% endif %}</span>
           <div>
             <div class="strong">{{ e.name }}</div>
             {% if e.note %}<div class="note">{{ e.note }}</div>{% endif %}
@@ -102,7 +105,7 @@
   </tbody>
 </table>
 </div>
-<p class="muted small listfoot">{{ entries | length }} {{ 'Gerät' if entries | length == 1 else 'Geräte' }}{% if q or tag %} (gefiltert){% endif %}</p>
+<p class="muted small listfoot">{{ entries | length }} {{ 'Gerät' if entries | length == 1 else 'Geräte' }}{% if q or tag %} (gefiltert){% endif %}{% if online_status %}<span class="online-count" data-online-count></span>{% endif %}</p>
 {% elif q or tag %}
 <div class="emptystate">{{ icon('search') }}<p>Keine Treffer.</p></div>
 {% else %}

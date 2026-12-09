@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from flask import Flask, abort, render_template, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 
 def _env_bool(name, default):
@@ -88,6 +88,9 @@ def create_app(test_config=None):
         BRAND_LOGO=os.environ.get("DESKBOOK_LOGO"),
         BRAND_URL=os.environ.get("DESKBOOK_BRAND_URL"),
         BRAND_LABEL=os.environ.get("DESKBOOK_BRAND_LABEL"),
+        # Online status: hbbs host and its NAT-test port (main port - 1). Unset = feature off.
+        RUSTDESK_HOST=os.environ.get("DESKBOOK_RUSTDESK_HOST", "").strip() or None,
+        RUSTDESK_PORT=int(os.environ.get("DESKBOOK_RUSTDESK_PORT", "21115")),
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
         TESTING=False,
     )
@@ -170,6 +173,7 @@ def create_app(test_config=None):
             "brand_logo": bool(logo_path),
             "brand_url": brand_url,
             "brand_label": brand_label,
+            "online_status": bool(app.config["RUSTDESK_HOST"]),
         }
 
     return app
