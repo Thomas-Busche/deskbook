@@ -11,6 +11,7 @@ Do not point this at hbbs over the loopback interface: hbbs treats loopback conn
 on that port as its text admin console, not as protobuf, and answers nothing useful.
 """
 
+import ipaddress
 import logging
 import socket
 import threading
@@ -22,8 +23,14 @@ ONLINE_REQUEST = 23
 ONLINE_RESPONSE = 24
 CHUNK = 200
 CACHE_SECONDS = 10
+# After a failure, do not ask an unreachable server again for this long (keeps workers free).
+DOWN_SECONDS = 30
+DEFAULT_TIMEOUT = 2.0
+# Tests run a fake hbbs on 127.0.0.1; in production loopback and similar targets are refused.
+ALLOW_LOOPBACK = False
 
 _cache = {}
+_down = {}
 _cache_lock = threading.Lock()
 
 
@@ -143,19 +150,49 @@ def decode_response(message, count):
     raise StatusError("no online_response in answer")
 
 
+def _forbidden(ip):
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback and ALLOW_LOOPBACK:
+        return False
+    return ip.is_loopback or ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved
+
+
+def resolve(host, port):
+    """Resolve host and refuse loopback, link-local (cloud metadata), multicast and similar targets.
+
+    The connection then goes to the checked address, so a DNS answer cannot change in between.
+    """
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        raise StatusError("Servername nicht gefunden") from exc
+    for family, _type, _proto, _name, sockaddr in infos:
+        ip = ipaddress.ip_address(sockaddr[0].split("%", 1)[0])
+        if _forbidden(ip):
+            raise StatusError("Diese Adresse ist nicht erlaubt (Loopback, Link-local oder reserviert).")
+    family, _type, _proto, _name, sockaddr = infos[0]
+    return family, sockaddr
+
+
 def _ask(host, port, peers, timeout):
-    with socket.create_connection((host, port), timeout=timeout) as sock:
+    family, sockaddr = resolve(host, port)
+    with socket.socket(family, socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout)
+        sock.connect(sockaddr)
         sock.settimeout(timeout)
         sock.sendall(encode_request(peers))
         return decode_response(_recv_frame(sock), len(peers))
 
 
-def online_states(host, port, device_ids, timeout=3.0):
+def online_states(host, port, device_ids, timeout=DEFAULT_TIMEOUT):
     """Return {device_id: bool} for the given IDs. Raises StatusError if hbbs cannot be asked."""
     ids = sorted(set(device_ids))
     now = time.monotonic()
     result, missing = {}, []
     with _cache_lock:
+        if _down.get((host, port), 0) > now:
+            raise StatusError("Server war eben nicht erreichbar")
         for device_id in ids:
             hit = _cache.get(device_id)
             if hit and now - hit[1] < CACHE_SECONDS:
@@ -168,6 +205,8 @@ def online_states(host, port, device_ids, timeout=3.0):
             states = _ask(host, port, chunk, timeout)
         except (OSError, StatusError) as exc:
             log.warning("Online-Status von %s:%s nicht abrufbar: %s", host, port, exc)
+            with _cache_lock:
+                _down[(host, port)] = time.monotonic() + DOWN_SECONDS
             raise StatusError(str(exc)) from exc
         stamp = time.monotonic()
         with _cache_lock:
@@ -177,7 +216,7 @@ def online_states(host, port, device_ids, timeout=3.0):
     return result
 
 
-def ping(host, port, timeout=3.0):
+def ping(host, port, timeout=DEFAULT_TIMEOUT):
     """Ask hbbs once, bypassing the cache. Returns the round trip in ms or raises StatusError."""
     start = time.monotonic()
     try:
@@ -200,3 +239,4 @@ def _describe(exc):
 def clear_cache():
     with _cache_lock:
         _cache.clear()
+        _down.clear()

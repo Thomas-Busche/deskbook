@@ -7,10 +7,10 @@ from datetime import timedelta
 
 from urllib.parse import urlparse
 
-from flask import Flask, abort, render_template, send_file
+from flask import Flask, abort, render_template, request, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 
 def _env_bool(name, default):
@@ -75,6 +75,7 @@ def create_app(test_config=None):
         ADMIN_PASSWORD=os.environ.get("DESKBOOK_ADMIN_PASSWORD"),
         LOGIN_MAX_FAILS_USER=int(os.environ.get("DESKBOOK_LOGIN_MAX_FAILS_USER", "5")),
         LOGIN_MAX_FAILS_IP=int(os.environ.get("DESKBOOK_LOGIN_MAX_FAILS_IP", "20")),
+        LOGIN_MAX_FAILS_USER_TOTAL=int(os.environ.get("DESKBOOK_LOGIN_MAX_FAILS_USER_TOTAL", "30")),
         LOGIN_WINDOW_MINUTES=int(os.environ.get("DESKBOOK_LOGIN_WINDOW_MINUTES", "15")),
         PASSWORD_MIN_LENGTH=int(os.environ.get("DESKBOOK_PASSWORD_MIN_LENGTH", "10")),
         SESSION_COOKIE_NAME="deskbook_session",
@@ -105,8 +106,13 @@ def create_app(test_config=None):
     logo_path = _find_logo(app.config)
     brand_url, brand_label = _brand_link(app.config["BRAND_URL"], app.config["BRAND_LABEL"])
 
+    if app.config["SESSION_COOKIE_SECURE"] and app.config["SESSION_COOKIE_NAME"] == "deskbook_session":
+        # __Host- cookies are only accepted over HTTPS, for this exact host and path.
+        app.config["SESSION_COOKIE_NAME"] = "__Host-deskbook_session"
+
     if app.config["TRUST_PROXY"]:
-        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+        # Exactly one proxy (nginx) in front: trust only the address it appends.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
     from . import admin, auth, db, filters, views
 
@@ -129,6 +135,8 @@ def create_app(test_config=None):
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if request.is_secure:
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         if response.mimetype == "text/html":
             response.headers.setdefault("Cache-Control", "no-store")
         return response
@@ -136,7 +144,7 @@ def create_app(test_config=None):
     @app.get("/healthz")
     def healthz():
         db.get_db().execute("SELECT 1").fetchone()
-        return {"status": "ok", "version": __version__}
+        return {"status": "ok"}
 
     @app.get("/brand/logo")
     def brand_logo():

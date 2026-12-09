@@ -43,6 +43,16 @@ services:
     environment:
       TZ: Europe/Berlin
       DESKBOOK_TRUST_PROXY: "1"
+    # Härtung: nur lesbares Dateisystem, keine Zusatzrechte, Ressourcen begrenzt.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 200
     volumes:
       - deskbook-data:/data
     ports:
@@ -85,7 +95,8 @@ location / {
 | `DESKBOOK_SESSION_HOURS` | `12` | Höchstdauer einer Anmeldung ohne „Angemeldet bleiben“ |
 | `DESKBOOK_REMEMBER_DAYS` | `30` | Dauer einer Anmeldung mit „Angemeldet bleiben“ |
 | `DESKBOOK_PASSWORD_MIN_LENGTH` | `10` | Mindestlänge für Passwörter |
-| `DESKBOOK_LOGIN_MAX_FAILS_USER` | `5` | Fehlversuche je Benutzer bis zur Sperre |
+| `DESKBOOK_LOGIN_MAX_FAILS_USER` | `5` | Fehlversuche je Benutzer **und IP-Adresse** bis zur Sperre |
+| `DESKBOOK_LOGIN_MAX_FAILS_USER_TOTAL` | `30` | Fehlversuche je Benutzer von allen Adressen zusammen bis zur Sperre |
 | `DESKBOOK_LOGIN_MAX_FAILS_IP` | `20` | Fehlversuche je IP-Adresse bis zur Sperre |
 | `DESKBOOK_LOGIN_WINDOW_MINUTES` | `15` | Zeitfenster und Dauer der Sperre |
 | `DESKBOOK_SECRET_KEY` | generiert | Schlüssel für Sitzungen; sonst wird er in `/data/secret_key` erzeugt |
@@ -102,6 +113,15 @@ Alle Daten liegen in `/data`: die SQLite-Datenbank `deskbook.sqlite3`, `secret_k
 ### Eigenes Logo
 
 Lege ein quadratisches Bild als `logo.png` (oder `.svg`, `.webp`, `.jpg`) in das Datenverzeichnis und starte den Container neu. Das Logo erscheint in der Seitenleiste, auf der Anmeldeseite und als Favicon. Mit `DESKBOOK_BRAND_URL` steht darunter ein Link zu deiner Website.
+
+## Sicherheit
+
+- Passwörter mit scrypt, optionale 2FA (TOTP) mit einmaligen Wiederherstellungscodes.
+- Sitzungen werden serverseitig geführt: Abmelden macht ein kopiertes Cookie wertlos. Unter „Mein Konto“ siehst du alle angemeldeten Geräte und kannst sie einzeln oder alle anderen abmelden. Passwortwechsel und Ein- oder Ausschalten von 2FA melden alle anderen Geräte ab.
+- Sperre nach Fehlversuchen je Benutzer und IP-Adresse, je IP-Adresse und je Benutzer insgesamt; auch die Passwortabfrage in angemeldeten Sitzungen ist begrenzt. Ein Fremder kann den echten Benutzer so nicht von dessen eigener Adresse aussperren.
+- CSRF-Schutz für alle Formulare, strikte Content-Security-Policy, HSTS und `__Host-`-Cookie über HTTPS.
+- Für zusätzlichen Schutz vor Rate-Raten empfiehlt sich eine Begrenzung im Reverse Proxy (z. B. nginx `limit_req` für `/login`) oder fail2ban auf das Proxy-Log.
+- `DESKBOOK_TRUST_PROXY=1` nur setzen, wenn genau ein Reverse Proxy davor die Client-Adresse anhängt (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` oder `$remote_addr`) und der Container-Port nicht öffentlich erreichbar ist.
 
 ## Online-Status
 

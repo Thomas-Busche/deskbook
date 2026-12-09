@@ -64,6 +64,8 @@ def init_app(app):
     def localtime(value):
         if not value:
             return "–"
+        if isinstance(value, (int, float)):
+            return datetime.fromtimestamp(value, timezone.utc).astimezone(tz).strftime("%d.%m.%Y %H:%M")
         try:
             dt = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
         except ValueError:

@@ -48,7 +48,9 @@ class FakeHbbs:
 
 
 @pytest.fixture(autouse=True)
-def _fresh_cache():
+def _fresh_cache(monkeypatch):
+    # The fake hbbs listens on 127.0.0.1, which production refuses.
+    monkeypatch.setattr(rustdesk, "ALLOW_LOOPBACK", True)
     rustdesk.clear_cache()
     yield
     rustdesk.clear_cache()

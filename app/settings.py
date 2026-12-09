@@ -59,8 +59,8 @@ def validate_rustdesk(host, port):
     """Return (host, port, error). An empty host is valid and switches the feature off."""
     host = (host or "").strip()
     port = (port or "").strip() or str(DEFAULT_RUSTDESK_PORT)
-    if not port.isdigit() or not 1 <= int(port) <= 65535:
-        return host, port, "Der Port muss eine Zahl zwischen 1 und 65535 sein."
+    if not port.isdigit() or not 1024 <= int(port) <= 65535:
+        return host, port, "Der Port muss eine Zahl zwischen 1024 und 65535 sein (normalerweise 21115)."
     if not host:
         return "", int(port), None
     if "://" in host or "/" in host or ":" in host.strip("[]") and not _is_ipv6(host):
@@ -68,6 +68,12 @@ def validate_rustdesk(host, port):
     bare = host.strip("[]")
     if not (HOST_RE.match(bare) or _is_ipv6(bare)):
         return host, port, "Das ist kein gültiger Servername und keine gültige IP-Adresse."
+    last_label = bare.rsplit(".", 1)[-1].lower()
+    if (last_label.isdigit() or last_label.startswith("0x")) and not _is_ip(bare):
+        # Short or numeric forms such as 127.1, 2130706433 or 0x7f000001 are refused.
+        return host, port, "Bitte eine IP-Adresse in der üblichen Schreibweise (z. B. 192.0.2.10) oder einen Servernamen eintragen."
+    if _is_ip(bare) and _is_special(bare):
+        return host, port, "Diese Adresse ist nicht erlaubt (Loopback, Link-local, Multicast oder reserviert)."
     if bare.lower() in ("localhost", "localhost.localdomain") or _is_loopback(bare):
         return host, port, (
             "Loopback-Adressen funktionieren nicht: hbbs behandelt Verbindungen von dort auf diesem Port als "
@@ -82,6 +88,21 @@ def _is_ipv6(value):
         return ipaddress.ip_address(value.strip("[]")).version == 6
     except ValueError:
         return False
+
+
+def _is_ip(value):
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
+
+
+def _is_special(value):
+    ip = ipaddress.ip_address(value)
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved
 
 
 def _is_loopback(value):

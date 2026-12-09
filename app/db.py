@@ -117,6 +117,21 @@ MIGRATIONS = [
         updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL
     );
     """,
+    # 4: server-side sessions, so a logout or "sign out other devices" really ends a session
+    """
+    CREATE TABLE sessions (
+        id         INTEGER PRIMARY KEY,
+        token_hash TEXT    NOT NULL UNIQUE,
+        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        sv         INTEGER NOT NULL,
+        remember   INTEGER NOT NULL DEFAULT 0,
+        created_at REAL    NOT NULL,
+        last_seen  REAL    NOT NULL,
+        ip         TEXT,
+        user_agent TEXT
+    );
+    CREATE INDEX idx_sessions_user ON sessions(user_id);
+    """,
 ]
 
 

@@ -32,7 +32,7 @@
           <option value="">Benutzer oder Gruppe wählen …</option>
           {% if users %}
           <optgroup label="Benutzer">
-            {% for u in users %}<option value="user:{{ u.id }}">{{ u.display_name or u.username }} ({{ u.username }}){{ ' – nur lesen' if u.role == 'viewer' }}</option>{% endfor %}
+            {% for u in users %}<option value="user:{{ u.id }}">{{ u.display_name or u.username }} ({{ u.username }}){{ ' – nur lesen' if u.role == 'viewer' and g.user.role == 'admin' }}</option>{% endfor %}
           </optgroup>
           {% endif %}
           {% if groups %}
@@ -79,7 +79,7 @@
         <span class="avatar">{{ (s.display_name or s.username)[:1] | upper }}</span>
         <span class="sharelist-who">
           <span class="strong">{{ s.display_name or s.username }}</span>
-          <span class="muted small">{{ s.username }}{% if s.role == 'viewer' %} · kann nur lesen{% endif %}</span>
+          <span class="muted small">{{ s.username }}{% if s.role == 'viewer' and g.user.role == 'admin' %} · kann nur lesen{% endif %}</span>
         </span>
         {% endif %}
         {% if s.permission == 'write' %}<span class="badge badge-write">Lesen &amp; Schreiben</span>{% else %}<span class="badge badge-read">Lesen</span>{% endif %}

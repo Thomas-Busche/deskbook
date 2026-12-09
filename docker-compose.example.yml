@@ -12,6 +12,16 @@ services:
       DESKBOOK_SECURE_COOKIES: "1"
       # Optional: festes Startpasswort für den ersten Admin (sonst steht es im Log):
       # DESKBOOK_ADMIN_PASSWORD: "bitte-ändern"
+    # Härtung: nur lesbares Dateisystem, keine Zusatzrechte, Ressourcen begrenzt.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 200
     volumes:
       # Benanntes Volume. Bei einem Verzeichnis (./data:/data) vorher: chown 61000:61000 ./data
       - deskbook-data:/data

@@ -70,4 +70,35 @@
   <a class="btn btn-primary" href="{{ url_for('auth.totp_setup') }}">2FA einrichten</a>
   {% endif %}
 </section>
+
+<section class="card section">
+  <div class="card-head">
+    <span class="card-icon">{{ icon('monitor') }}</span>
+    <div>
+      <h2>Angemeldete Geräte</h2>
+      <p class="muted small">Hier ist dein Konto gerade angemeldet. Kennst du ein Gerät nicht, melde es ab und ändere dein Passwort.</p>
+    </div>
+  </div>
+  <ul class="sharelist">
+    {% for s in sessions %}
+    <li>
+      <span class="avatar avatar-group">{{ icon('monitor') }}</span>
+      <span class="sharelist-who">
+        <span class="strong">{{ s.device }}{% if s.id == g.session_id %} <span class="badge badge-on">Dieses Gerät</span>{% endif %}</span>
+        <span class="muted small">IP {{ s.ip or '–' }} · angemeldet {{ s.created_at | localtime }} · zuletzt aktiv {{ s.last_seen | localtime }}{% if s.remember %} · bleibt angemeldet{% endif %}</span>
+      </span>
+      <form method="post" action="{{ url_for('auth.end_session', session_id=s.id) }}">
+        {{ csrf() }}
+        <button type="submit" class="btn btn-danger-ghost btn-sm">Abmelden</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if sessions | length > 1 %}
+  <form method="post" action="{{ url_for('auth.end_other_sessions_view') }}" class="form-actions" data-confirm="Alle anderen Geräte abmelden?">
+    {{ csrf() }}
+    <button type="submit" class="btn">Alle anderen Geräte abmelden</button>
+  </form>
+  {% endif %}
+</section>
 {% endblock %}

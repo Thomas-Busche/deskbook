@@ -7,7 +7,7 @@ from flask import Blueprint, abort, current_app, flash, g, redirect, render_temp
 from werkzeug.security import generate_password_hash
 
 from . import rustdesk, settings
-from .auth import admin_required, validate_password
+from .auth import admin_required, clear_login_locks, validate_password
 from .db import audit, get_db
 from .perms import ROLES
 
@@ -167,7 +167,7 @@ def user_password(user_id):
         (generate_password_hash(password), user_id),
     )
     # A reset also lifts a login lock for this user.
-    db.execute("DELETE FROM login_attempts WHERE key = ?", ("user:" + user["username"].lower(),))
+    clear_login_locks(user, password_checks=True)
     audit("user.password_reset", f"Passwort von '{user['username']}' zurückgesetzt")
     db.commit()
     return render_template("admin/password_shown.html", username=user["username"], password=password, created=False)
@@ -367,7 +367,7 @@ def settings_page():
 @admin_required
 def audit_log():
     q = request.args.get("q", "").strip()[:100]
-    page = max(1, request.args.get("page", 1, type=int))
+    page = request.args.get("page", 1, type=int)
     sql = "FROM audit_log"
     params = []
     if q:
@@ -376,9 +376,10 @@ def audit_log():
         params = [like] * 4
     db = get_db()
     total = db.execute("SELECT COUNT(*) " + sql, params).fetchone()[0]
+    pages = max(1, (total + AUDIT_PAGE_SIZE - 1) // AUDIT_PAGE_SIZE)
+    page = min(max(1, page), pages)
     rows = db.execute(
         "SELECT * " + sql + " ORDER BY id DESC LIMIT ? OFFSET ?",
         params + [AUDIT_PAGE_SIZE, (page - 1) * AUDIT_PAGE_SIZE],
     ).fetchall()
-    pages = max(1, (total + AUDIT_PAGE_SIZE - 1) // AUDIT_PAGE_SIZE)
     return render_template("admin/audit.html", rows=rows, q=q, page=page, pages=pages, total=total)
