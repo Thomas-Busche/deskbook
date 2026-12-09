@@ -7,10 +7,10 @@ from datetime import timedelta
 
 from urllib.parse import urlparse
 
-from flask import Flask, abort, render_template, request, send_file
+from flask import Flask, abort, jsonify, render_template, request, send_file, send_from_directory, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 
 def _env_bool(name, default):
@@ -148,6 +148,41 @@ def create_app(test_config=None):
     def healthz():
         db.get_db().execute("SELECT 1").fetchone()
         return {"status": "ok"}
+
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        """Web app manifest, so phones and desktops can install Deskbook as an app."""
+        title = app.config["APP_TITLE"]
+        icon = lambda name, size, purpose="any": {  # noqa: E731
+            "src": url_for("static", filename=name), "sizes": size, "type": "image/png", "purpose": purpose,
+        }
+        resp = jsonify(
+            id="/",
+            name=title,
+            short_name=title[:12],
+            description="Adressbuch für RustDesk",
+            lang="de",
+            start_url="/",
+            scope="/",
+            display="standalone",
+            background_color="#0a1322",
+            theme_color="#0a1322",
+            icons=[
+                icon("icon-192.png", "192x192"),
+                icon("icon-512.png", "512x512"),
+                icon("icon-maskable-512.png", "512x512", "maskable"),
+            ],
+        )
+        resp.mimetype = "application/manifest+json"
+        resp.cache_control.max_age = 3600
+        return resp
+
+    @app.get("/sw.js")
+    def service_worker():
+        # Served from the root so the worker may control the whole site.
+        resp = send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript", max_age=0)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
 
     @app.get("/brand/logo")
     def brand_logo():

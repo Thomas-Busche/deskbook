@@ -485,3 +485,32 @@ def test_branding_rejects_unsafe_link(tmp_path):
 
     app = create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "x", "BRAND_URL": "javascript:alert(1)"})
     assert "javascript:" not in app.test_client().get("/login").get_data(as_text=True)
+
+
+# --- installable web app ------------------------------------------------------------------
+
+
+def test_manifest_and_service_worker_are_public(app):
+    client = app.test_client()
+    resp = client.get("/manifest.webmanifest")
+    assert resp.status_code == 200 and resp.mimetype == "application/manifest+json"
+    data = resp.get_json()
+    assert data["display"] == "standalone" and data["start_url"] == "/"
+    sizes = {(i["sizes"], i["purpose"]) for i in data["icons"]}
+    assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= sizes
+    for i in data["icons"]:
+        icon = client.get(i["src"])
+        assert icon.status_code == 200 and icon.mimetype == "image/png"
+    sw = client.get("/sw.js")
+    assert sw.status_code == 200 and "javascript" in sw.mimetype
+    assert client.get("/static/offline.html").status_code == 200
+    assert client.get("/static/apple-touch-icon.png").status_code == 200
+    page = client.get("/login").get_data(as_text=True)
+    assert 'rel="manifest" href="/manifest.webmanifest"' in page and 'rel="apple-touch-icon"' in page
+
+
+def test_manifest_reachable_during_forced_password_change(app):
+    make_user(app, "neu", must_change=1)
+    s = Session(app.test_client(), "neu", PW)
+    assert s.get("/manifest.webmanifest").status_code == 200
+    assert s.get("/sw.js").status_code == 200

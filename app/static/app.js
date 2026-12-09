@@ -153,3 +153,10 @@ document.addEventListener("click", (event) => {
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
   start();
 })();
+
+// Installable as an app: register the service worker (offline notice only, no data cache).
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}

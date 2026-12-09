@@ -30,7 +30,7 @@ bp = Blueprint("auth", __name__)
 _DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(16))
 
 # Endpoints a user who must change their password may still reach.
-_PASSWORD_CHANGE_ALLOWED = {"auth.account", "auth.change_password", "auth.logout", "static", "healthz"}
+_PASSWORD_CHANGE_ALLOWED = {"auth.account", "auth.change_password", "auth.logout", "static", "healthz", "manifest", "service_worker", "brand_logo"}
 
 # How long the second login step may take after the password was accepted.
 _PENDING_SECONDS = 300

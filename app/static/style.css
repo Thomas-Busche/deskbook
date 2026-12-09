@@ -683,6 +683,10 @@ a.tag:hover { text-decoration: none; background: var(--primary); color: #fff; }
     transform: translateX(-100%);
     transition: transform 0.22s ease;
     box-shadow: var(--shadow-lg);
+    /* 100vh is taller than the visible area on phones (browser bars): use the dynamic height. */
+    height: 100%;
+    height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom);
   }
   .nav-toggle:checked ~ .shell .sidebar { transform: none; }
   .nav-toggle:checked ~ .shell .scrim {
@@ -701,12 +705,16 @@ a.tag:hover { text-decoration: none; background: var(--primary); color: #fff; }
     top: 0;
     z-index: 30;
     padding: 0.5rem 0.75rem;
+    padding-top: max(0.5rem, env(safe-area-inset-top));
     background: var(--side-bg);
     color: var(--side-text);
     border-bottom: 1px solid var(--side-border);
   }
   .mobilebar-title { display: inline-flex; align-items: center; gap: 0.5rem; color: #fff; font-weight: 650; }
   .mobilebar-title:hover { text-decoration: none; }
+  .mobilebar-actions { margin-left: auto; display: flex; align-items: center; gap: 0.25rem; }
+  .mobilebar-actions form { margin: 0; }
+  .mobilebar .iconbtn { color: var(--side-text); }
   .mobilebar-title img { border-radius: 50%; }
   .content { padding: 1.25rem 1rem 1.75rem; }
 }

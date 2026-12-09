@@ -7,7 +7,12 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}{% endblock %}{% if self.title() %} · {% endif %}{{ app_title }}</title>
   <link rel="icon" href="{{ url_for('brand_logo') if brand_logo else url_for('static', filename='favicon.svg') }}">
-  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <link rel="manifest" href="{{ url_for('manifest') }}">
+  <meta name="theme-color" content="#0a1322">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ app_title }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
   <script src="{{ url_for('static', filename='app.js') }}?v={{ app_version }}" defer></script>
 </head>
@@ -89,6 +94,13 @@
           {% if brand_logo %}<img src="{{ url_for('brand_logo') }}" alt="" width="28" height="28">{% endif %}
           {{ app_title }}
         </a>
+        <span class="mobilebar-actions">
+          <a href="{{ url_for('auth.account') }}" class="iconbtn" title="Mein Konto" aria-label="Mein Konto">{{ icon('user') }}</a>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="iconbtn" title="Abmelden" aria-label="Abmelden">{{ icon('logout') }}</button>
+          </form>
+        </span>
       </header>
       <main class="content">
         {{ flashes() }}

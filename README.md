@@ -180,6 +180,16 @@ Den RustDesk-Server stellt ein Administrator unter **Verwaltung → Einstellunge
       - "host.docker.internal:host-gateway"
 ```
 
+## Als App installieren
+
+Deskbook lässt sich auf Handy und PC wie eine App installieren, mit eigenem Symbol und ohne Browserleiste:
+
+- **Android (Chrome):** Seite öffnen, Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
+- **iPhone/iPad (Safari):** Teilen-Symbol → „Zum Home-Bildschirm“.
+- **PC (Chrome/Edge):** Installieren-Symbol rechts in der Adressleiste.
+
+Voraussetzung ist HTTPS. Der Service Worker speichert keine Adressbuchdaten auf dem Gerät, er zeigt ohne Verbindung nur einen Hinweis.
+
 ## RustDesk-Clients
 
 Am Client stellst du nur wie gewohnt ID-Server, Relay-Server und Key deines Servers ein. Das Feld **API-Server bleibt leer**, eine Anmeldung im Client ist nicht nötig. Die Links öffnen den Client mit:
