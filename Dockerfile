@@ -11,8 +11,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DESKBOOK_DATA_DIR=/data \
     TZ=Europe/Berlin
 
-RUN groupadd --system --gid 10001 deskbook \
- && useradd --system --uid 10001 --gid deskbook --home-dir /app --shell /usr/sbin/nologin deskbook \
+RUN groupadd --system --gid 61000 deskbook \
+ && useradd --system --uid 61000 --gid deskbook --home-dir /app --shell /usr/sbin/nologin deskbook \
  && mkdir -p /data \
  && chown deskbook:deskbook /data
 

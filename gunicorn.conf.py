@@ -9,3 +9,5 @@ accesslog = "-"
 errorlog = "-"
 # Database migrations and the first admin run once, before the workers fork.
 preload_app = True
+# No runtime control socket: nothing in the container needs gunicornc, and /app is read-only for the app user.
+control_socket_disable = True

@@ -8,7 +8,7 @@ from datetime import timedelta
 from flask import Flask, render_template
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 
 def _env_bool(name, default):
