@@ -6,6 +6,8 @@ Deskbook läuft als eigene kleine Webanwendung neben deinem RustDesk-Server. Ein
 
 > Deskbook ist ein unabhängiges Projekt und steht in keiner Verbindung zu RustDesk oder Purslane Ltd.
 
+> **Vorstellung mit Screenshots und Einrichtung** auf buschehome.de: [Deskbook, das Adressbuch für RustDesk](https://www.buschehome.de/rustdesk-adressbuch-deskbook/)
+
 ## Funktionen
 
 - **Adressbücher**: Jeder Benutzer kann beliebig viele anlegen, umbenennen, löschen und an andere übertragen.
