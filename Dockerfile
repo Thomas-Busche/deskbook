@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 LABEL org.opencontainers.image.title="Deskbook" \
       org.opencontainers.image.description="Selbst gehostetes Mehrbenutzer-Adressbuch für RustDesk" \
